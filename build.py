@@ -1,0 +1,211 @@
+import base64
+from pathlib import Path
+
+ROOT = Path('/home/antigravity/gundam-dual-override')
+assets = ROOT / 'assets'
+src = ROOT / 'src'
+
+def b64(name):
+    return base64.b64encode((assets / name).read_bytes()).decode('ascii')
+
+hero_b64 = b64('gundam_hero.webp')
+port_b64 = b64('gundam_portrait.webp')
+zw_b64 = b64('zaku_white.webp')
+zr_b64 = b64('zaku_red.webp')
+zg_b64 = b64('zaku_green.webp')
+zgold_b64 = b64('zaku_gold.webp')
+acguy_b64 = b64('acguy.webp')
+rx78_b64 = b64('rx78_boss.webp')
+rx_port_b64 = b64('rx78_portrait.webp')
+zr_port_b64 = b64('zaku_red_portrait.webp')
+
+hero_sheet_b64 = b64('sheets/hero_sheet.webp')
+zg_sheet_b64 = b64('sheets/zaku_green_sheet.webp')
+zgold_sheet_b64 = b64('sheets/zaku_gold_sheet.webp')
+zw_sheet_b64 = b64('sheets/zaku_white_sheet.webp')
+acguy_sheet_b64 = b64('sheets/acguy_sheet.webp')
+zr_sheet_b64 = b64('sheets/zaku_red_sheet.webp')
+rx78_sheet_b64 = b64('sheets/rx78_sheet.webp')
+
+css = (src / 'style.css').read_text(encoding='utf-8')
+audio_js = (src / 'audio.js').read_text(encoding='utf-8')
+data_js = (src / 'data.js').read_text(encoding='utf-8')
+sprites_js = (src / 'sprites.js').read_text(encoding='utf-8')
+engine_js = (src / 'engine.js').read_text(encoding='utf-8')
+
+html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gundam: Dual Override — 2D Action Side-Scroller</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2310203a'/%3E%3Cpath d='M32 34 L8 14 L18 28 L32 42 L46 28 L56 14 Z' fill='%23ffd166' stroke='%23e63946' stroke-width='2'/%3E%3Crect x='26' y='16' width='12' height='12' rx='2' fill='%23e63946'/%3E%3C/svg%3E" />
+  <meta name="description" content="A fast-paced 2D Gundam action side-scroller inspired by Mega Man: Dual Override with Charge Shot, Katana Wave deflect, Override mode, Custom Chips, and twin boss battles." />
+  <style>
+{css}
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <div id="game-frame">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+      <!-- Quick HUD Icon Buttons -->
+      <div id="hud-buttons" class="hidden">
+        <button id="mute-btn" class="hud-icon-btn" title="Mute / Unmute (M)" aria-label="Mute audio">🔊</button>
+        <button id="restart-btn" class="hud-icon-btn" title="Restart Stage (R)" aria-label="Restart stage">↻</button>
+        <button id="pause-btn" class="hud-icon-btn" title="Pause (P / Esc)" aria-label="Pause game">⏸</button>
+      </div>
+
+      <!-- Title Screen -->
+      <section id="title-screen" class="overlay">
+        <div class="title-left">
+          <div class="title-kicker">Exhibition Sector · 3-Area Stage</div>
+          <h1 class="game-title">
+            Gundam
+            <span>Dual Override</span>
+          </h1>
+
+          <div class="chip-section-label">Select Custom Chip Loadout</div>
+          <div class="chip-grid" role="group" aria-label="Custom Chip Loadout">
+            <button class="chip-card active" data-chip="attack" id="chip-attack">
+              <div class="chip-card-tag">Offense</div>
+              <div class="chip-card-title">Attack Focus</div>
+              <div class="chip-card-desc">Auto-charge assist, Double Charge Shot &amp; +22% Katana Wave.</div>
+            </button>
+            <button class="chip-card" data-chip="survival" id="chip-survival">
+              <div class="chip-card-tag">Defense</div>
+              <div class="chip-card-title">Survival Focus</div>
+              <div class="chip-card-desc">Recharging hit barrier, +25 Max HP &amp; auto E-Tank save.</div>
+            </button>
+            <button class="chip-card" data-chip="classic" id="chip-classic">
+              <div class="chip-card-tag">Skill</div>
+              <div class="chip-card-title">Classic Focus</div>
+              <div class="chip-card-desc">Faster thruster slide, bolt magnet &amp; 1.5× Score Multiplier.</div>
+            </button>
+          </div>
+
+          <div class="title-actions">
+            <button id="play-btn" class="btn-primary">Play Stage</button>
+          </div>
+
+          <div class="controls-strip">
+            <span><b>WASD</b>Move / Jump</span>
+            <span><b>SHIFT</b>Slide</span>
+            <span><b>LMB</b>Shoot / Hold Charge</span>
+            <span><b>RMB</b>Katana Special</span>
+            <span><b>E</b>Override</span>
+            <span><b>Q/1/2</b>Weapon</span>
+          </div>
+        </div>
+
+        <div class="title-right">
+          <div class="hero-halo">
+            <div class="hero-ring"></div>
+            <img id="title-gundam" alt="SD Samurai Gundam hero" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pause-screen" class="overlay hidden">
+        <div class="modal-card">
+          <div class="modal-kicker">System Standby</div>
+          <div class="modal-title">Paused</div>
+          <div class="controls-strip" style="justify-content:center;">
+            <span><b>WASD</b>Move/Jump</span>
+            <span><b>SHIFT</b>Slide</span>
+            <span><b>LMB Hold</b>Charge Shot</span>
+            <span><b>RMB</b>Special Ability</span>
+            <span><b>E</b>Override Mode</span>
+            <span><b>Q / 1 / 2</b>Switch Weapon</span>
+          </div>
+          <div class="modal-actions">
+            <button id="resume-btn" class="btn-primary">Resume</button>
+            <button id="pause-restart-btn" class="btn-secondary">Restart</button>
+            <button id="pause-title-btn" class="btn-secondary">Title</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameover-screen" class="overlay hidden">
+        <div class="modal-card">
+          <div class="modal-kicker" style="color:#ff5964;">Unit Offline</div>
+          <div class="modal-title" style="color:#ff758f;">System Down</div>
+          <div class="stats-grid">
+            <div class="stat-item"><span>Reached</span><b id="go-area">AREA 1</b></div>
+            <div class="stat-item"><span>Score</span><b id="go-score">0</b></div>
+          </div>
+          <div class="modal-actions">
+            <button id="retry-cp-btn" class="btn-primary">Checkpoint</button>
+            <button id="retry-full-btn" class="btn-secondary">Restart Stage</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stage Clear Overlay -->
+      <section id="clear-screen" class="overlay hidden">
+        <div class="modal-card">
+          <div class="modal-kicker">Exhibition Secured</div>
+          <div class="modal-title">Stage Clear!</div>
+          <div class="rank-row">
+            <div class="rank-badge" id="clear-rank">S</div>
+            <div class="stats-grid" style="flex:1;">
+              <div class="stat-item"><span>Time</span><b id="clear-time">00:00.0</b></div>
+              <div class="stat-item"><span>Score</span><b id="clear-score">0</b></div>
+              <div class="stat-item"><span>Bolts</span><b id="clear-bolts">0 / 6</b></div>
+              <div class="stat-item"><span>Damage</span><b id="clear-dmg">0</b></div>
+              <div class="stat-item"><span>Max Combo</span><b id="clear-combo">×0</b></div>
+              <div class="stat-item"><span>Retries</span><b id="clear-retries">0</b></div>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="clear-replay-btn" class="btn-primary">Play Again</button>
+            <button id="clear-title-btn" class="btn-secondary">Switch Chip</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    window.GAME_ASSETS = {{
+      hero: "data:image/webp;base64,{hero_b64}",
+      portrait: "data:image/webp;base64,{port_b64}",
+      zakuWhite: "data:image/webp;base64,{zw_b64}",
+      zakuRed: "data:image/webp;base64,{zr_b64}",
+      zakuGreen: "data:image/webp;base64,{zg_b64}",
+      zakuGold: "data:image/webp;base64,{zgold_b64}",
+      acguy: "data:image/webp;base64,{acguy_b64}",
+      rx78: "data:image/webp;base64,{rx78_b64}",
+      rx78Portrait: "data:image/webp;base64,{rx_port_b64}",
+      zakuRedPortrait: "data:image/webp;base64,{zr_port_b64}",
+      heroSheet: "data:image/webp;base64,{hero_sheet_b64}",
+      zakuGreenSheet: "data:image/webp;base64,{zg_sheet_b64}",
+      zakuGoldSheet: "data:image/webp;base64,{zgold_sheet_b64}",
+      zakuWhiteSheet: "data:image/webp;base64,{zw_sheet_b64}",
+      acguySheet: "data:image/webp;base64,{acguy_sheet_b64}",
+      zakuRedSheet: "data:image/webp;base64,{zr_sheet_b64}",
+      rx78Sheet: "data:image/webp;base64,{rx78_sheet_b64}"
+    }};
+  </script>
+  <script>
+{audio_js}
+  </script>
+  <script>
+{data_js}
+  </script>
+  <script>
+{sprites_js}
+  </script>
+  <script>
+{engine_js}
+  </script>
+</body>
+</html>
+"""
+
+out = ROOT / 'index.html'
+out.write_text(html, encoding='utf-8')
+print(f"Built {out} ({len(html):,} bytes)")
