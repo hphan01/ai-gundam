@@ -1,6 +1,6 @@
 # Gundam: Dual Override — 2D Action Side-Scroller
 
-A fast-paced 2D Gundam action side-scroller inspired by **Mega Man: Dual Override — Twinkle Girl Stage (Gamescom 2026 Demo)** and **SD Gundam G Generation Eternal EX Attack Cut-Ins**, starring your SD Samurai Gundam against articulated SD Zaku II, Acguy, Char's Zaku II, and RX-78-2 Gundam bosses.
+A fast-paced 2D Gundam action side-scroller inspired by **Mega Man: Dual Override** and **SD Gundam G Generation Eternal EX Attack Cut-Ins**, starring your SD Samurai Gundam against articulated SD Zaku II, Acguy, Char's Zaku II, and RX-78-2 Gundam bosses.
 
 ## Quick Play
 Double-click **`index.html`** in any modern web browser (Chrome, Edge, Firefox, Safari). Everything (sprites, sprite sheets, audio engine, CSS, JS) is embedded inline with zero external dependencies.

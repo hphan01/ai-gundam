@@ -1,5 +1,5 @@
 # Gundam: Dual Override — Design & Animation Specification
-**Target Aesthetic:** *Mega Man: Dual Override — Twinkle Girl Stage (Gamescom 2026 Demo)*  
+**Target Aesthetic:** *Mega Man: Dual Override*  
 **Scope:** Concrete, implementation-ready art, animation, scaling, and level-background specification for `/home/antigravity/gundam-dual-override`.
 
 ---
@@ -150,7 +150,7 @@ All enemies and bosses must be scaled **+50% (1.5×)** in visual height (`drawH`
 
 ---
 
-## 4. Twinkle Girl Stage (Gamescom 2026 Demo) Multi-Layer Background & Level Art
+## 4. Multi-Layer Background & Level Art
 
 Upgrade `drawBackground(ctx, camX, time, areaId, bgFireworks)` in [`src/sprites.js`](file:///home/antigravity/gundam-dual-override/src/sprites.js) to a **5-layer parallax pipeline** (`L0` Sky → `L1` Far Skyline `0.12×` → `L2` Midground Landmarks `0.28×` → `L3` Near Exhibition Structures `0.52×` → `L4` Foreground Framing `1.12×` drawn *after* platforms/characters or along the bottom/top edges).
 

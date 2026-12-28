@@ -105,7 +105,7 @@ const Renderer = (() => {
 
   function drawBackground(ctx, camX, time, areaId, bgFireworks) {
     if (areaId === 1) {
-      // AREA 1: Exhibition Skyline (Twinkle Girl Stage — 5-Layer Parallax)
+      // AREA 1: Exhibition Skyline
       // L0: Deep cerulean-to-coral-gold sunset gradient + low sun + volumetric clouds
       const grad = ctx.createLinearGradient(0, 0, 0, GAME_H);
       grad.addColorStop(0, '#163d70');
@@ -464,7 +464,7 @@ const Renderer = (() => {
         ctx.fillRect(ex, ey, i % 3 === 0 ? 4 : 3, i % 3 === 0 ? 4 : 3);
       }
     } else {
-      // AREA 3: Starlight Arena (Twinkle Girl Stage — 5-Layer Parallax)
+      // AREA 3: Starlight Arena
       // L0: Midnight-navy to teal sky + twinkling multi-size starfield
       const grad = ctx.createLinearGradient(0, 0, 0, GAME_H);
       grad.addColorStop(0, '#071222');
