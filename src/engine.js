@@ -59,6 +59,7 @@ const Game = (() => {
   let damageTaken = 0;
   let retries = 0;
   let boltsFound = 0;
+  let collectedBoltIds = new Set();
   let unlockedAstro = false;
   let awakenedUnlocked = false;
   let lastCheckpoint = { x: 110, y: FLOOR_Y - 10, area: 1 };
@@ -243,7 +244,6 @@ const Game = (() => {
     debris = [];
     popups = [];
     pickups = stage.pickups.map(p => ({ ...p, taken: false }));
-    bolts = stage.bolts.map(b => ({ ...b, taken: false }));
     timedOrbs = stage.timedOrbs.map(o => ({ ...o, state: 'idle', timer: 0 }));
     boss = null;
     activeBossBanner = null;
@@ -267,6 +267,7 @@ const Game = (() => {
       damageTaken = 0;
       retries = 0;
       boltsFound = 0;
+      collectedBoltIds = new Set();
       unlockedAstro = false;
       awakenedUnlocked = false;
       defeatedBosses = new Set();
@@ -274,12 +275,13 @@ const Game = (() => {
     } else {
       // Keep defeated bosses & collected bolts at checkpoint!
       if (defeatedBosses.has('astro')) {
-        const outGate = stage.gates.find(g => g.id === 'astro_out');
-        if (outGate) outGate.closed = false;
-        const inGate = stage.gates.find(g => g.id === 'astro_in');
-        if (inGate) inGate.triggerX = 99999;
+        stage.gates = stage.gates.filter(g => g.id !== 'astro_in' && g.id !== 'astro_out');
+      }
+      if (defeatedBosses.has('twinkle')) {
+        stage.gates = stage.gates.filter(g => g.id !== 'twinkle_in');
       }
     }
+    bolts = stage.bolts.map(b => ({ ...b, taken: collectedBoltIds.has(b.id) }));
 
     player = {
       x: lastCheckpoint.x,
@@ -2545,8 +2547,12 @@ const Game = (() => {
     if (defeatedKind === 'astro') {
       // Absorb Char's Zaku II Core Ability -> Mega Man Weapon Get sequence!
       unlockedAstro = true;
-      const outGate = stage.gates.find(g => g.id === 'astro_out');
-      if (outGate) outGate.closed = false;
+      for (const g of stage.gates) {
+        if (g.id === 'astro_in' || g.id === 'astro_out') {
+          addBurst(g.x + g.w * 0.5, FLOOR_Y - 120, ['#ffd166', '#58f5cb', '#94a3b8'], 16, 220);
+        }
+      }
+      stage.gates = stage.gates.filter(g => g.id !== 'astro_in' && g.id !== 'astro_out');
       projectiles = projectiles.filter(pr => pr.fromPlayer);
       AudioSys.sfx.chargeStop();
       AudioSys.stopMusic();
@@ -2569,6 +2575,12 @@ const Game = (() => {
       boss = null;
     } else {
       // STAGE CLEAR!
+      for (const g of stage.gates) {
+        if (g.id === 'twinkle_in') {
+          addBurst(g.x + g.w * 0.5, FLOOR_Y - 120, ['#ffd166', '#58f5cb', '#94a3b8'], 16, 220);
+        }
+      }
+      stage.gates = stage.gates.filter(g => g.id !== 'twinkle_in');
       boss = null;
       AudioSys.sfx.chargeStop();
       AudioSys.stopMusic();
@@ -3430,6 +3442,7 @@ const Game = (() => {
       const d = Math.hypot(player.x - b.x, (player.y - 40) - b.y);
       if (d < 42 + magnet) {
         b.taken = true;
+        collectedBoltIds.add(b.id);
         boltsFound++;
         score += Math.round(500 * CHIPS[selectedChipId].scoreMult);
         AudioSys.sfx.pickup('bolt');
@@ -3921,214 +3934,465 @@ const Game = (() => {
     ctx.restore();
   }
 
-  function drawSegmentedBar(ctx, x, y, w, h, frac, fillCol, bgCol = 'rgba(10, 20, 36, 0.85)', segs = 14) {
-    ctx.fillStyle = bgCol;
-    ctx.beginPath();
-    ctx.roundRect(x - 2, y - 2, w + 4, h + 4, 4);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
-
+  function drawSlantedSegmentedBar(ctx, x, y, w, h, frac, colTop, colBot, segs = 12, skew = -0.28, slant = -0.09, gap = 2.4) {
     const clamped = Math.max(0, Math.min(1, frac));
-    const sw = (w - (segs - 1) * 2) / segs;
-    const filled = Math.ceil(clamped * segs);
-    for (let i = 0; i < segs; i++) {
-      const sx = x + i * (sw + 2);
-      ctx.fillStyle = i < filled ? fillCol : 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(sx, y, sw, h);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(slant);
+    ctx.transform(1, 0, skew, 1, 0, 0);
+
+    // Outer dark graphite housing
+    ctx.fillStyle = 'rgba(20, 24, 34, 0.92)';
+    ctx.fillRect(-3, -3, w + 6, h + 6);
+    ctx.strokeStyle = 'rgba(110, 125, 148, 0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-2.5, -2.5, w + 5, h + 5);
+
+    // Empty track
+    ctx.fillStyle = 'rgba(10, 14, 22, 0.85)';
+    ctx.fillRect(0, 0, w, h);
+
+    if (segs <= 1) {
+      const fw = w * clamped;
+      if (fw > 0.5) {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, colTop);
+        g.addColorStop(1, colBot);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, fw, h);
+        // Gloss top highlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.fillRect(0, 0, fw, Math.max(2, h * 0.24));
+      }
+      // Subtle tick dividers
+      ctx.fillStyle = 'rgba(15, 20, 30, 0.42)';
+      const tickCount = 12;
+      for (let i = 1; i < tickCount; i++) {
+        ctx.fillRect((w * i) / tickCount - 0.8, h * 0.45, 1.6, h * 0.55);
+      }
+    } else {
+      const sw = (w - (segs - 1) * gap) / segs;
+      const filled = Math.ceil(clamped * segs);
+      for (let i = 0; i < segs; i++) {
+        const sx = i * (sw + gap);
+        if (i < filled) {
+          const g = ctx.createLinearGradient(0, 0, 0, h);
+          g.addColorStop(0, colTop);
+          g.addColorStop(1, colBot);
+          ctx.fillStyle = g;
+          ctx.fillRect(sx, 0, sw, h);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+          ctx.fillRect(sx, 0, sw, Math.max(1.5, h * 0.25));
+        } else {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+          ctx.fillRect(sx, 0, sw, h);
+        }
+      }
     }
+    ctx.restore();
   }
 
   function drawHUD(ctx) {
     const p = player;
     const wpn = WEAPONS[p.weaponIdx];
+    const hpFrac = Math.max(0, Math.min(1, p.hp / p.maxHp));
 
-    // TOP-LEFT: Framed Gundam Portrait + HP / Weapon / Override Bars
+    // TOP-LEFT: Angled Battle-Alliance Inspired Mecha HUD
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 20, 36, 0.82)';
+
+    // 1. Dynamic diagonal dark-slate ribbon + electric accent wing slash
+    ctx.save();
+    ctx.fillStyle = 'rgba(16, 23, 36, 0.72)';
     ctx.beginPath();
-    ctx.roundRect(14, 14, 68, 68, 6);
+    ctx.moveTo(40, 34);
+    ctx.lineTo(346, 46);
+    ctx.lineTo(362, 74);
+    ctx.lineTo(74, 108);
+    ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = p.overrideActive ? '#ffd166' : (p.awakened ? '#ef233c' : 'rgba(255, 255, 255, 0.45)');
-    ctx.lineWidth = (p.overrideActive || p.awakened) ? 3 : 2;
-    ctx.stroke();
+
+    // Subtle glowing accent diagonal streak underneath
+    ctx.fillStyle = p.overrideActive
+      ? 'rgba(255, 209, 102, 0.42)'
+      : (p.awakened ? 'rgba(239, 68, 68, 0.44)' : 'rgba(56, 130, 246, 0.45)');
+    ctx.beginPath();
+    ctx.moveTo(96, 86);
+    ctx.lineTo(392, 92);
+    ctx.lineTo(372, 100);
+    ctx.lineTo(94, 98);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Faceted hexagonal portrait card with bold white border
+    const polyPts = [
+      [22, 34],
+      [64, 21],
+      [94, 42],
+      [88, 88],
+      [51, 106],
+      [16, 86]
+    ];
+    const traceHexPortrait = () => {
+      ctx.beginPath();
+      ctx.moveTo(polyPts[0][0], polyPts[0][1]);
+      for (let i = 1; i < polyPts.length; i++) ctx.lineTo(polyPts[i][0], polyPts[i][1]);
+      ctx.closePath();
+    };
+
+    ctx.save();
+    // Drop shadow behind portrait frame
+    ctx.translate(2, 3);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    traceHexPortrait();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    traceHexPortrait();
+    const portBg = ctx.createLinearGradient(16, 20, 94, 106);
+    portBg.addColorStop(0, p.awakened ? '#2b1620' : '#262f3f');
+    portBg.addColorStop(1, '#121824');
+    ctx.fillStyle = portBg;
+    ctx.fill();
 
     const port = Renderer.getPortrait(p.awakened);
-    const hpFrac = p.hp / p.maxHp;
     if (port && port.complete) {
       ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(16, 16, 64, 64, 5);
+      traceHexPortrait();
       ctx.clip();
-      ctx.drawImage(port, 16, 16, 64, 64);
-      // Mirror visible battle damage onto the HUD portrait as HP drops
+      ctx.drawImage(port, 12, 17, 84, 84);
+      // Mirror visible battle damage onto HUD portrait as HP drops
       if (hpFrac < 0.72) {
         const d = Math.min(1, (0.72 - hpFrac) / 0.62);
-        const pg = ctx.createRadialGradient(54, 48, 4, 48, 48, 42);
-        pg.addColorStop(0, `rgba(24, 14, 10, ${0.42 * d})`);
+        const pg = ctx.createRadialGradient(60, 56, 4, 54, 58, 46);
+        pg.addColorStop(0, `rgba(24, 14, 10, ${0.44 * d})`);
         pg.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = pg;
-        ctx.fillRect(16, 16, 64, 64);
-        ctx.strokeStyle = hpFrac <= 0.28 ? `rgba(255, 84, 56, ${0.7 + 0.3 * Math.sin(worldTime * 18)})` : `rgba(18, 14, 18, ${0.65 + 0.3 * d})`;
-        ctx.lineWidth = 1.8;
+        ctx.fillRect(14, 18, 84, 90);
+        ctx.strokeStyle = hpFrac <= 0.28
+          ? `rgba(255, 84, 56, ${0.7 + 0.3 * Math.sin(worldTime * 18)})`
+          : `rgba(18, 14, 18, ${0.65 + 0.3 * d})`;
+        ctx.lineWidth = 1.9;
         ctx.beginPath();
-        ctx.moveTo(58, 18); ctx.lineTo(48, 30); ctx.lineTo(54, 40); ctx.lineTo(44, 50);
+        ctx.moveTo(64, 24); ctx.lineTo(52, 38); ctx.lineTo(58, 48); ctx.lineTo(48, 60);
         if (hpFrac <= 0.45) {
-          ctx.moveTo(24, 46); ctx.lineTo(34, 56); ctx.lineTo(30, 68);
+          ctx.moveTo(26, 56); ctx.lineTo(38, 68); ctx.lineTo(32, 82);
         }
         ctx.stroke();
         if (hpFrac <= 0.26) {
-          ctx.fillStyle = `rgba(255, 48, 56, ${0.12 + 0.12 * Math.abs(Math.sin(worldTime * 14))})`;
-          ctx.fillRect(16, 16, 64, 64);
+          ctx.fillStyle = `rgba(255, 48, 56, ${0.14 + 0.12 * Math.abs(Math.sin(worldTime * 14))})`;
+          ctx.fillRect(14, 18, 84, 90);
         }
       }
       ctx.restore();
     }
 
-    // HP Gauge
-    const hpCol = hpFrac <= 0.3 ? '#ef4444' : hpFrac <= 0.55 ? '#f59e0b' : '#4ade80';
-    ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillText('HP', 92, 23);
-    drawSegmentedBar(ctx, 114, 14, 198, 13, hpFrac, hpCol, 'rgba(10,20,36,0.85)', 16);
+    traceHexPortrait();
+    ctx.strokeStyle = p.overrideActive ? '#ffe066' : (p.awakened ? '#ffe4e8' : '#ffffff');
+    ctx.lineWidth = p.overrideActive ? 3.2 : 2.6;
+    ctx.stroke();
+    ctx.restore();
 
-    // Weapon Energy Gauge
-    ctx.fillStyle = wpn.color;
-    ctx.fillText(wpn.short, 92, 44);
-    drawSegmentedBar(ctx, 142, 34, 170, 11, p.weaponEnergy / p.maxWeaponEnergy, wpn.color, 'rgba(10,20,36,0.85)', 12);
-
-    // Dual Override Limiter Gauge!
-    const ovReady = !p.overrideActive && p.burnoutTimer <= 0 && p.overrideGauge >= 30;
-    const ovCol = p.overrideActive ? (Math.floor(worldTime * 16) % 2 ? '#ffd166' : '#ff4d6d')
-      : p.burnoutTimer > 0 ? '#64748b'
-      : ovReady ? '#ffd166' : '#94a3b8';
-    drawSegmentedBar(ctx, 92, 54, 220, 13, p.overrideGauge / 100, ovCol, 'rgba(10,20,36,0.85)', 10);
-    ctx.font = '900 10px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = p.overrideActive ? '#ffd166' : p.burnoutTimer > 0 ? '#cbd5e1' : ovReady ? '#ffe588' : '#94a3b8';
-    const ovLabel = p.overrideActive ? 'OVERRIDE ACTIVE — HOLD LMB: FINAL CHARGE'
-      : p.burnoutTimer > 0 ? 'COOLING...'
-      : ovReady ? 'OVERRIDE READY [E]'
-      : 'CHARGING OVERRIDE';
-    ctx.fillText(ovLabel, 92, 81);
-
-    // Special Weapon Icon Box directly under character portrait (x:14..82, y:88..126)
+    // Unit / Form Rank tag hovering above portrait top-left (like "Lv. 15")
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 20, 36, 0.88)';
+    ctx.translate(46, 17);
+    ctx.rotate(-0.1);
+    ctx.font = 'italic 900 11px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#0b1220';
+    ctx.lineWidth = 3.5;
+    const rankTag = p.awakened ? 'AWAKENED' : `BOLT ${boltsFound}/6`;
+    ctx.strokeText(rankTag, 0, 0);
+    ctx.fillStyle = p.awakened ? '#ffd166' : '#f8fafc';
+    ctx.fillText(rankTag, 0, 0);
+    ctx.restore();
+
+    // 3. Tilted Diamond Special Weapon Badge tucked onto bottom-right corner of portrait
+    const dcx = 86;
+    const dcy = 91;
+    const dr = 16;
+    ctx.save();
+    ctx.translate(dcx, dcy);
     ctx.beginPath();
-    ctx.roundRect(14, 88, 68, 38, 6);
+    ctx.moveTo(0, -dr);
+    ctx.lineTo(dr, 0);
+    ctx.lineTo(0, dr);
+    ctx.lineTo(-dr, 0);
+    ctx.closePath();
+    const diaGrad = ctx.createLinearGradient(-dr, -dr, dr, dr);
+    if (wpn.id === 'katana') {
+      diaGrad.addColorStop(0, '#0f3d44');
+      diaGrad.addColorStop(1, '#132a52');
+    } else {
+      diaGrad.addColorStop(0, '#6b1428');
+      diaGrad.addColorStop(1, '#2a1230');
+    }
+    ctx.fillStyle = diaGrad;
     ctx.fill();
-    ctx.strokeStyle = wpn.color;
+    ctx.strokeStyle = wpn.id === 'katana' ? '#93f5dc' : '#fda4af';
     ctx.lineWidth = 2;
     ctx.stroke();
 
     if (wpn.id === 'katana') {
-      // Crisp Katana / Dual Katana vector icon
       const drawKatanaIcon = (cx, cy, ang) => {
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(ang);
-        // Hilt (tsuka)
         ctx.fillStyle = '#334155';
-        ctx.fillRect(-13, -1.8, 7, 3.6);
-        // Gold guard (tsuba)
+        ctx.fillRect(-10, -1.5, 5.5, 3);
         ctx.fillStyle = '#ffd166';
-        ctx.fillRect(-6, -4.5, 2.6, 9);
-        // Luminous silver-emerald blade
+        ctx.fillRect(-4.5, -3.8, 2, 7.6);
         ctx.fillStyle = p.awakened ? '#ff5964' : '#2be0a6';
         ctx.beginPath();
-        ctx.moveTo(-3.4, -2.6);
-        ctx.lineTo(13, -1.6);
-        ctx.lineTo(16, 0.5);
-        ctx.lineTo(-3.4, 2.2);
+        ctx.moveTo(-2.5, -2.2);
+        ctx.lineTo(10.5, -1.3);
+        ctx.lineTo(13, 0.3);
+        ctx.lineTo(-2.5, 1.9);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.moveTo(-3.4, -1.5);
-        ctx.lineTo(13.5, -0.8);
-        ctx.lineTo(15, 0.2);
-        ctx.lineTo(-3.4, 0.9);
+        ctx.moveTo(-2.5, -1.1);
+        ctx.lineTo(11, -0.5);
+        ctx.lineTo(12, 0.1);
+        ctx.lineTo(-2.5, 0.7);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
       };
       if (p.awakened) {
-        drawKatanaIcon(48, 101, -0.38);
-        drawKatanaIcon(48, 101, 0.38 - Math.PI);
+        drawKatanaIcon(0, 0, -0.45);
+        drawKatanaIcon(0, 0, 0.45 - Math.PI);
       } else {
-        drawKatanaIcon(48, 101, -0.35);
+        drawKatanaIcon(0, 0, -0.55);
       }
     } else {
-      // Crisp Zaku Comet homing missile/meteor vector icon
       ctx.save();
-      ctx.translate(48, 101);
-      ctx.rotate(-0.34);
-      // Flame exhaust tail
+      ctx.rotate(-0.48);
       ctx.fillStyle = '#ffd166';
       ctx.beginPath();
-      ctx.moveTo(-9, -3.5);
-      ctx.lineTo(-18, 0);
-      ctx.lineTo(-9, 3.5);
+      ctx.moveTo(-6, -3);
+      ctx.lineTo(-13, 0);
+      ctx.lineTo(-6, 3);
       ctx.closePath();
       ctx.fill();
-      // Rocket body
       ctx.fillStyle = '#ff4d6d';
       ctx.beginPath();
-      ctx.roundRect(-10, -4.5, 16, 9, 3);
+      ctx.roundRect(-7, -3.5, 11, 7, 2.5);
       ctx.fill();
-      // Nosecone
       ctx.fillStyle = '#fde047';
       ctx.beginPath();
-      ctx.moveTo(6, -4.5);
-      ctx.lineTo(14, 0);
-      ctx.lineTo(6, 4.5);
+      ctx.moveTo(4, -3.5);
+      ctx.lineTo(11, 0);
+      ctx.lineTo(4, 3.5);
       ctx.closePath();
       ctx.fill();
-      // Specular streak
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-6, -2.2, 8, 2);
+      ctx.fillRect(-4, -1.6, 6, 1.5);
       ctx.restore();
     }
-    ctx.fillStyle = wpn.color;
-    ctx.font = '900 9px "Segoe UI", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(wpn.short, 48, 122);
     ctx.restore();
 
-    // Active chip micro-badges aligned cleanly beside the weapon icon (x:92, y:90)
-    let bx = 92;
-    if (CHIPS[selectedChipId].shieldCd > 0) {
-      ctx.fillStyle = p.shieldActive ? 'rgba(43, 224, 166, 0.9)' : 'rgba(15, 29, 48, 0.85)';
+    // Crisp weapon label tucked right under the portrait diamond
+    ctx.save();
+    ctx.font = 'italic 900 9.5px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#09111f';
+    ctx.lineWidth = 3;
+    ctx.strokeText(wpn.short, 68, 117);
+    ctx.fillStyle = wpn.color;
+    ctx.fillText(wpn.short, 68, 117);
+    ctx.restore();
+
+    // 4. Giant Stylized Italicized Numeric HP Readout above the slanted bars (like "642")
+    const hpNumStr = String(Math.max(0, Math.ceil(p.hp)));
+    ctx.save();
+    ctx.translate(198, 55);
+    ctx.rotate(-0.085);
+    ctx.transform(1, 0, -0.18, 1, 0, 0);
+    ctx.textAlign = 'center';
+    ctx.font = '900 38px "Segoe UI", Impact, system-ui, sans-serif';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = hpFrac <= 0.3 ? '#68121c' : '#5e3b12';
+    ctx.lineWidth = 5.5;
+    ctx.strokeText(hpNumStr, 0, 0);
+    const numGrad = ctx.createLinearGradient(0, -30, 0, 2);
+    numGrad.addColorStop(0, hpFrac <= 0.3 ? '#ffe4e6' : '#fffef5');
+    numGrad.addColorStop(1, hpFrac <= 0.3 ? '#fda4af' : '#e8dec8');
+    ctx.fillStyle = numGrad;
+    ctx.fillText(hpNumStr, 0, 0);
+    ctx.restore();
+
+    // 5. Slanted Beveled HP Bar (top) + Segmented Katana/Comet Bar (bottom)
+    const hpColTop = hpFrac <= 0.28 ? '#fb7185' : (hpFrac <= 0.52 ? '#fbbf24' : '#fbbf24');
+    const hpColBot = hpFrac <= 0.28 ? '#dc2626' : (hpFrac <= 0.52 ? '#d97706' : '#ea580c');
+    drawSlantedSegmentedBar(ctx, 108, 72, 188, 13, hpFrac, hpColTop, hpColBot, 1, -0.28, -0.09);
+
+    const wpnFrac = p.weaponEnergy / p.maxWeaponEnergy;
+    const wpnTop = wpn.id === 'katana' ? (p.awakened ? '#fda4af' : '#a5f3fc') : '#fde047';
+    const wpnBot = wpn.id === 'katana' ? (p.awakened ? '#f43f5e' : '#38bdf8') : '#fb7185';
+    drawSlantedSegmentedBar(ctx, 110, 90, 174, 8, wpnFrac, wpnTop, wpnBot, 12, -0.28, -0.09, 2.2);
+
+    // 6. Right-Side Hexagonal OVR (Override) Reactor Pod (like "SPA 63")
+    const ovReady = !p.overrideActive && p.burnoutTimer <= 0 && p.overrideGauge >= 30;
+    const ovFull = !p.overrideActive && p.burnoutTimer <= 0 && p.overrideGauge >= 99;
+    const ovFrac = Math.max(0, Math.min(1, p.overrideGauge / 100));
+    const hcx = 336;
+    const hcy = 56;
+    const drawPodPath = (scale = 1) => {
+      const pts = [
+        [-11, -30], [11, -30],
+        [30, 0], [34, 14], [24, 24],
+        [16, 20], [11, 28], [-11, 28],
+        [-16, 20], [-24, 24], [-34, 14], [-30, 0]
+      ];
       ctx.beginPath();
-      ctx.roundRect(bx, 90, 78, 19, 4);
+      ctx.moveTo(hcx + pts[0][0] * scale, hcy + pts[0][1] * scale);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(hcx + pts[i][0] * scale, hcy + pts[i][1] * scale);
+      }
+      ctx.closePath();
+    };
+
+    ctx.save();
+    // Outer pulse aura if ready / active
+    if (p.overrideActive || ovFull) {
+      ctx.save();
+      drawPodPath(1.12);
+      ctx.fillStyle = p.overrideActive
+        ? `rgba(255, 77, 109, ${0.32 + 0.2 * Math.sin(worldTime * 18)})`
+        : `rgba(250, 204, 21, ${0.28 + 0.16 * Math.sin(worldTime * 10)})`;
       ctx.fill();
-      ctx.fillStyle = p.shieldActive ? '#062820' : '#94a3b8';
-      ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(p.shieldActive ? 'BARRIER OK' : `SHIELD ${Math.ceil(p.shieldTimer)}s`, bx + 39, 103);
-      bx += 84;
+      ctx.restore();
     }
+
+    // Dark graphite base
+    drawPodPath(1);
+    ctx.fillStyle = '#262a33';
+    ctx.fill();
+
+    // Bottom-up glowing gold/crimson fill clipped inside hex pod
+    ctx.save();
+    drawPodPath(1);
+    ctx.clip();
+    const podTopY = hcy - 30;
+    const podH = 58;
+    const fillY = podTopY + podH * (1 - ovFrac);
+    const podGrad = ctx.createLinearGradient(hcx, fillY, hcx, hcy + 28);
+    if (p.overrideActive) {
+      podGrad.addColorStop(0, '#fef08a');
+      podGrad.addColorStop(0.5, '#f59e0b');
+      podGrad.addColorStop(1, '#ef4444');
+    } else if (p.burnoutTimer > 0) {
+      podGrad.addColorStop(0, '#94a3b8');
+      podGrad.addColorStop(1, '#475569');
+    } else {
+      podGrad.addColorStop(0, '#fef08a');
+      podGrad.addColorStop(0.35, '#facc15');
+      podGrad.addColorStop(1, '#ca8a04');
+    }
+    ctx.fillStyle = podGrad;
+    ctx.fillRect(hcx - 38, fillY, 76, hcy + 32 - fillY);
+    // Crisp horizon glow line across liquid level
+    if (ovFrac > 0.02 && ovFrac < 0.98) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.fillRect(hcx - 36, fillY, 72, 1.8);
+    }
+    ctx.restore();
+
+    drawPodPath(1);
+    ctx.strokeStyle = p.overrideActive ? '#ffe066' : (ovReady ? '#fde047' : 'rgba(148, 163, 184, 0.55)');
+    ctx.lineWidth = (p.overrideActive || ovReady) ? 2.2 : 1.5;
+    ctx.stroke();
+
+    // "OVR" label + Gauge number inside hex pod (matches "SPA 63")
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.font = 'italic 900 12px "Segoe UI", system-ui, sans-serif';
+    ctx.strokeStyle = '#141822';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText('OVR', hcx, hcy - 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText('OVR', hcx, hcy - 2);
+
+    const ovValStr = p.overrideActive ? 'MAX' : (p.burnoutTimer > 0 ? 'COOL' : `${Math.floor(p.overrideGauge)}`);
+    ctx.font = `italic 900 ${p.overrideActive || p.burnoutTimer > 0 ? 14 : 18}px "Segoe UI", Impact, system-ui, sans-serif`;
+    ctx.strokeStyle = '#111622';
+    ctx.lineWidth = 4;
+    ctx.strokeText(ovValStr, hcx + 8, hcy + 18);
+    ctx.fillStyle = p.overrideActive ? '#fff7cd' : '#ffffff';
+    ctx.fillText(ovValStr, hcx + 8, hcy + 18);
+
+    // Compact [E] READY / ACTIVE prompt neatly below or right of the pod
+    if (p.overrideActive || ovReady) {
+      ctx.font = 'italic 900 9.5px "Segoe UI", system-ui, sans-serif';
+      const ovHint = p.overrideActive ? 'ACTIVE · HOLD LMB' : '[E] OVERRIDE';
+      ctx.strokeStyle = '#09111f';
+      ctx.lineWidth = 3;
+      ctx.strokeText(ovHint, hcx, hcy + 40);
+      ctx.fillStyle = p.overrideActive ? '#ffd166' : '#fde047';
+      ctx.fillText(ovHint, hcx, hcy + 40);
+    }
+    ctx.restore();
+
+    // 7. Utility badges tucked under the bars (white E-Tank medical case like ref + Barrier + Swap Q)
+    let bx = 114;
+    const by = 104;
     if (p.eTankReady) {
-      ctx.fillStyle = 'rgba(255, 209, 102, 0.92)';
-      ctx.beginPath();
-      ctx.roundRect(bx, 90, 56, 19, 4);
-      ctx.fill();
-      ctx.fillStyle = '#1e293b';
-      ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('E-TANK', bx + 28, 103);
-      bx += 62;
+      // White medkit icon with dark cross + "E-TANK"
+      ctx.save();
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(bx, by - 2, 16, 12);
+      ctx.strokeRect(bx, by - 2, 16, 12);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(bx + 5, by - 5, 6, 3);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(bx + 7, by + 1, 2, 6);
+      ctx.fillRect(bx + 5, by + 3, 6, 2);
+      ctx.font = 'italic 900 12px "Segoe UI", system-ui, sans-serif';
+      ctx.strokeStyle = '#0b1220';
+      ctx.lineWidth = 3;
+      ctx.strokeText('1', bx + 24, by + 9);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('1', bx + 24, by + 9);
+      ctx.restore();
+      bx += 38;
     }
-    if (unlockedAstro) {
-      ctx.fillStyle = 'rgba(15, 29, 48, 0.85)';
+
+    if (CHIPS[selectedChipId].shieldCd > 0) {
+      ctx.save();
+      ctx.fillStyle = p.shieldActive ? 'rgba(43, 224, 166, 0.92)' : 'rgba(15, 29, 48, 0.86)';
       ctx.beginPath();
-      ctx.roundRect(bx, 90, 118, 19, 4);
+      ctx.roundRect(bx, by - 4, 74, 17, 4);
       ctx.fill();
-      ctx.fillStyle = '#93c5fd';
-      ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
+      ctx.strokeStyle = p.shieldActive ? '#a7f3d0' : 'rgba(148, 163, 184, 0.4)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = p.shieldActive ? '#052e22' : '#cbd5e1';
+      ctx.font = '800 9.5px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Q/1/2: SWITCH WPN', bx + 59, 103);
+      ctx.fillText(p.shieldActive ? 'BARRIER OK' : `SHIELD ${Math.ceil(p.shieldTimer)}s`, bx + 37, by + 8);
+      ctx.restore();
+      bx += 80;
+    }
+
+    if (unlockedAstro) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 29, 48, 0.84)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by - 4, 96, 17, 4);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(147, 197, 253, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#93c5fd';
+      ctx.font = '800 9.5px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('[Q / 1 / 2] SWAP', bx + 48, by + 8);
+      ctx.restore();
     }
     ctx.textAlign = 'left';
 
@@ -4160,81 +4424,108 @@ const Game = (() => {
       ctx.fillText(`${combo} HIT COMBO!`, rx, 92);
     }
 
-    // TOP-CENTER: Horizontal Dual Override Boss HP Gauge!
+    // TOP-CENTER: Angled Battle-Alliance Boss HP Gauge & Faceted Portrait
     if (boss) {
-      const bw = 460;
-      const bx0 = (GAME_W - bw) * 0.5;
+      const bw = 440;
+      const bx0 = (GAME_W - bw) * 0.5 + 16;
       const bForm = boss.form || 1;
       const bTitle = boss.overrideActive && bForm === 1
         ? `${boss.name} · OVERRIDE!`
         : (bForm === 3 && boss.phase === 2 ? `${boss.name} · ENRAGED!` : boss.name);
+
+      // Sleek dark angled ribbon behind boss title & gauge
+      ctx.save();
+      ctx.fillStyle = 'rgba(14, 20, 34, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(bx0 - 30, 14);
+      ctx.lineTo(bx0 + bw + 34, 14);
+      ctx.lineTo(bx0 + bw + 18, 60);
+      ctx.lineTo(bx0 - 44, 60);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
       ctx.textAlign = 'center';
-      ctx.font = '900 14px "Segoe UI", system-ui, sans-serif';
+      ctx.font = 'italic 900 14px "Segoe UI", system-ui, sans-serif';
       ctx.strokeStyle = '#091526';
       ctx.lineWidth = 4;
-      ctx.strokeText(bTitle, GAME_W * 0.5, 30);
+      ctx.strokeText(bTitle, bx0 + bw * 0.5, 29);
       ctx.fillStyle = (boss.overrideActive || bForm >= 2) ? '#ffd166' : '#f8fafc';
-      ctx.fillText(bTitle, GAME_W * 0.5, 30);
+      ctx.fillText(bTitle, bx0 + bw * 0.5, 29);
 
-      const barColor = boss.kind === 'astro'
-        ? (boss.overrideActive ? '#ff5964' : '#818cf8')
-        : (bForm === 3 ? '#ff3b5c' : (bForm === 2 ? '#f59e0b' : (boss.overrideActive ? '#ff5964' : '#fb7185')));
+      const bColTop = boss.kind === 'astro'
+        ? (boss.overrideActive ? '#fda4af' : '#a5b4fc')
+        : (bForm === 3 ? '#fb7185' : (bForm === 2 ? '#fde047' : '#fda4af'));
+      const bColBot = boss.kind === 'astro'
+        ? (boss.overrideActive ? '#e11d48' : '#6366f1')
+        : (bForm === 3 ? '#e11d48' : (bForm === 2 ? '#d97706' : '#f43f5e'));
 
-      drawSegmentedBar(
-        ctx, bx0, 38, bw, 16,
+      drawSlantedSegmentedBar(
+        ctx, bx0, 38, bw, 14,
         boss.hp / boss.maxHp,
-        barColor,
-        'rgba(10, 20, 36, 0.9)', 24
+        bColTop, bColBot,
+        24, -0.28, 0, 2.2
       );
+
       // Phase / Enraged notch
       if (boss.kind === 'astro' || bForm === 1) {
         ctx.fillStyle = '#ffd166';
-        ctx.fillRect(GAME_W * 0.5 - 1.5, 35, 3, 22);
+        ctx.fillRect(bx0 + bw * 0.5 - 1.5, 34, 3, 22);
       } else if (bForm === 3) {
         ctx.fillStyle = '#ff4d6d';
-        ctx.fillRect(bx0 + bw * 0.42 - 1.5, 35, 3, 22);
+        ctx.fillRect(bx0 + bw * 0.42 - 1.5, 34, 3, 22);
       }
 
       // 3-Stage Evolution Pips (I, II, III) for Final Boss
       if (boss.kind === 'twinkle') {
         const labels = ['I', 'II', 'III'];
         const pipColors = ['#fb7185', '#f59e0b', '#ff3b5c'];
-        const pipX0 = bx0 + bw + 12;
+        const pipX0 = bx0 + bw + 14;
         for (let s = 1; s <= 3; s++) {
           const px = pipX0 + (s - 1) * 26;
           const active = bForm === s;
           const upcoming = s > bForm;
           ctx.save();
+          ctx.transform(1, 0, -0.18, 1, 0, 0);
           ctx.fillStyle = active ? pipColors[s - 1] : (upcoming ? 'rgba(255, 224, 130, 0.25)' : 'rgba(15, 23, 42, 0.65)');
           ctx.strokeStyle = active ? '#fff4d4' : (upcoming ? '#ffd166' : '#475569');
           ctx.lineWidth = active ? 2 : 1.4;
-          ctx.beginPath();
-          ctx.roundRect(px, 34, 21, 22, 4);
-          ctx.fill();
-          ctx.stroke();
+          ctx.fillRect(px + 8, 34, 20, 20);
+          ctx.strokeRect(px + 8, 34, 20, 20);
           ctx.fillStyle = active ? '#0b1320' : (upcoming ? '#ffd166' : '#64748b');
           ctx.font = '900 10px "Segoe UI", system-ui, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(labels[s - 1], px + 10.5, 49);
+          ctx.fillText(labels[s - 1], px + 18, 48);
           ctx.restore();
         }
       }
 
-      // Boss portrait badge (updates dynamically per evolution form!)
+      // Faceted white-rimmed Boss Portrait badge (updates dynamically per evolution form!)
       const bPort = Renderer.getBossPortrait(boss.kind, bForm);
       if (bPort && bPort.complete) {
+        const bPts = [
+          [bx0 - 58, 18], [bx0 - 24, 12], [bx0 - 10, 26],
+          [bx0 - 14, 56], [bx0 - 44, 64], [bx0 - 62, 46]
+        ];
+        const traceBPort = () => {
+          ctx.beginPath();
+          ctx.moveTo(bPts[0][0], bPts[0][1]);
+          for (let i = 1; i < bPts.length; i++) ctx.lineTo(bPts[i][0], bPts[i][1]);
+          ctx.closePath();
+        };
         ctx.save();
-        ctx.fillStyle = 'rgba(10, 20, 36, 0.9)';
-        ctx.beginPath();
-        ctx.roundRect(bx0 - 54, 14, 46, 46, 5);
+        traceBPort();
+        ctx.fillStyle = '#182030';
         ctx.fill();
-        ctx.strokeStyle = bForm === 3 ? '#ff4d6d' : (bForm === 2 ? '#f59e0b' : (boss.overrideActive ? '#ffd166' : '#ff5964'));
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.roundRect(bx0 - 52, 16, 42, 42, 4);
+        ctx.save();
+        traceBPort();
         ctx.clip();
-        ctx.drawImage(bPort, bx0 - 52, 16, 42, 42);
+        ctx.drawImage(bPort, bx0 - 62, 12, 52, 52);
+        ctx.restore();
+        traceBPort();
+        ctx.strokeStyle = bForm === 3 ? '#ff4d6d' : (bForm === 2 ? '#fbbf24' : (boss.overrideActive ? '#ffd166' : '#ffffff'));
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
         ctx.restore();
       }
     }
