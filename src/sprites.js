@@ -467,6 +467,8 @@ const Renderer = (() => {
     const tasks = [
       loadOne('hero', assetMap.hero, true),
       loadOne('portrait', assetMap.portrait, false),
+      loadOne('heroAwakened', assetMap.heroAwakened, true),
+      loadOne('heroAwakenedPortrait', assetMap.heroAwakenedPortrait, false),
       loadOne('zakuWhite', assetMap.zakuWhite, true),
       loadOne('zakuRed', assetMap.zakuRed, true),
       loadOne('zakuGreen', assetMap.zakuGreen, true),
@@ -2324,26 +2326,68 @@ const Renderer = (() => {
 
   function drawPlayer(ctx, p, time) {
     if (p.dead) return;
+    const isAwakened = !!p.awakened && imgs.heroAwakened && imgs.heroAwakened.complete;
     const sheet = imgs.heroSheet;
     const frameCount = 21;
-    const drawH = 104;
+    const drawH = isAwakened ? 124 : 104;
 
-    if (p.trails && p.trails.length && cyanTint.heroSheet && goldTint.heroSheet && sheet) {
-      const fw = sheet.width / frameCount;
-      const fh = sheet.height;
-      for (const tr of p.trails) {
-        const img = tr.override ? goldTint.heroSheet : cyanTint.heroSheet;
-        const fIdx = tr.frameIdx ?? (tr.tilt > 0.15 ? 13 : 5);
-        ctx.save();
-        ctx.globalAlpha = tr.alpha * 0.45;
-        ctx.translate(tr.x, tr.y);
-        ctx.scale(-tr.dir, 1);
-        ctx.rotate(-tr.tilt);
-        const h = tr.h;
-        const w = h * (fw / fh);
-        ctx.drawImage(img, fIdx * fw, 0, fw, fh, -w * 0.5, -h, w, h);
-        ctx.restore();
+    if (p.trails && p.trails.length) {
+      if (isAwakened && (cyanTint.heroAwakened || goldTint.heroAwakened)) {
+        const awImg = imgs.heroAwakened;
+        const awW = drawH * (awImg.width / awImg.height);
+        for (const tr of p.trails) {
+          const img = tr.override ? (goldTint.heroAwakened || awImg) : (cyanTint.heroAwakened || awImg);
+          ctx.save();
+          ctx.globalAlpha = tr.alpha * 0.44;
+          ctx.translate(tr.x, tr.y);
+          ctx.scale(-tr.dir, 1);
+          ctx.rotate(-tr.tilt);
+          const th = tr.h || drawH;
+          const tw = th * (awImg.width / awImg.height);
+          ctx.drawImage(img, -tw * 0.5, -th, tw, th);
+          ctx.restore();
+        }
+      } else if (cyanTint.heroSheet && goldTint.heroSheet && sheet) {
+        const fw = sheet.width / frameCount;
+        const fh = sheet.height;
+        for (const tr of p.trails) {
+          const img = tr.override ? goldTint.heroSheet : cyanTint.heroSheet;
+          const fIdx = tr.frameIdx ?? (tr.tilt > 0.15 ? 13 : 5);
+          ctx.save();
+          ctx.globalAlpha = tr.alpha * 0.45;
+          ctx.translate(tr.x, tr.y);
+          ctx.scale(-tr.dir, 1);
+          ctx.rotate(-tr.tilt);
+          const h = tr.h;
+          const w = h * (fw / fh);
+          ctx.drawImage(img, fIdx * fw, 0, fw, fh, -w * 0.5, -h, w, h);
+          ctx.restore();
+        }
       }
+    }
+
+    if (p.awakened) {
+      ctx.save();
+      ctx.translate(p.x, p.y - 52);
+      const ap = 1 + Math.sin(time * 16) * 0.06;
+      const ag = ctx.createRadialGradient(0, 0, 14, 0, 0, 88 * ap);
+      ag.addColorStop(0, p.overrideActive ? 'rgba(255, 224, 118, 0.52)' : 'rgba(255, 62, 92, 0.42)');
+      ag.addColorStop(0.55, 'rgba(16, 235, 160, 0.22)');
+      ag.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.arc(0, 0, 88 * ap, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.rotate(-time * 3.1);
+      ctx.strokeStyle = 'rgba(255, 74, 108, 0.65)';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([16, 14]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 62, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
     }
 
     if (p.overrideActive) {
@@ -2392,7 +2436,7 @@ const Renderer = (() => {
     if (p.grounded) {
       ctx.fillStyle = 'rgba(8, 18, 34, 0.38)';
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y + 1, p.sliding ? 38 : 30, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x, p.y + 1, p.sliding ? 42 : (isAwakened ? 35 : 30), 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -2403,16 +2447,42 @@ const Renderer = (() => {
     if (p.crouching && !p.sliding) {
       sx = 1.05;
       sy = 0.86;
+    } else if (isAwakened) {
+      if (p.sliding) {
+        sx = 1.12;
+        sy = 0.84;
+        tilt = 0.22;
+      } else if (p.slashTimer > 0) {
+        const sp = 1 - p.slashTimer / (p.slashMax || 0.24);
+        sx = 1.06;
+        sy = 0.96;
+        tilt = 0.16 * Math.sin(sp * Math.PI);
+      } else if (!p.grounded) {
+        sx = 0.96;
+        sy = 1.04;
+        tilt = p.vy < -100 ? 0.08 : -0.05;
+      } else if (Math.abs(p.vx) > 30) {
+        bobY = -Math.abs(Math.sin(p.animTime * 14)) * 5.5;
+        tilt = 0.11;
+      } else {
+        const b = Math.sin(time * 4.5) * 0.025;
+        sx = 1 + b * 0.5;
+        sy = 1 - b;
+      }
     }
     if (p.recoil > 0) tilt -= p.recoil * 0.08;
 
-    // Upgraded layered mecha jet boosters!
-    const boosterTheme = p.overrideActive ? 'gold' : 'cyan';
+    // Upgraded layered mecha jet boosters (crimson-gold Tactical Arms Flight Unit plumes when awakened!)
+    const boosterTheme = p.overrideActive ? 'gold' : (isAwakened ? 'red' : 'cyan');
     if (p.hovering) {
       const climbBoost = p.vy < -60 ? Math.min(0.45, Math.abs(p.vy) / 520) : 0;
       const hoverPulse = (0.94 + Math.sin(time * 28) * 0.1) + climbBoost;
       drawJetPlume(ctx, p.x - 16, p.y - 16, Math.PI * 0.56, 60, 14, boosterTheme, time, 1.05 * hoverPulse);
       drawJetPlume(ctx, p.x + 16, p.y - 16, Math.PI * 0.44, 60, 14, boosterTheme, time, 1.05 * hoverPulse);
+      if (isAwakened) {
+        drawJetPlume(ctx, p.x - p.dir * 32, p.y - 54, Math.PI * 0.62, 54, 13, boosterTheme, time, 1.12 * hoverPulse);
+        drawJetPlume(ctx, p.x + p.dir * 10, p.y - 54, Math.PI * 0.38, 54, 13, boosterTheme, time, 1.12 * hoverPulse);
+      }
     } else if (p.sliding) {
       const exhaustAng = p.dir > 0 ? Math.PI : 0;
       drawJetPlume(ctx, p.x - p.dir * 26, p.y - 34, exhaustAng - p.dir * 0.08, 62, 14, boosterTheme, time, 1.15);
@@ -2422,13 +2492,13 @@ const Renderer = (() => {
       const baseAng = p.dir > 0 ? Math.PI * 0.58 : Math.PI * 0.42;
       drawJetPlume(ctx, p.x - p.dir * 18, p.y - 22, baseAng, 48, 12, boosterTheme, time, upRatio);
       drawJetPlume(ctx, p.x - p.dir * 6, p.y - 14, Math.PI * 0.5 + (p.dir > 0 ? 0.14 : -0.14), 38, 10, boosterTheme, time, upRatio * 0.85);
-    } else if (p.overrideActive && Math.abs(p.vx) > 150) {
+    } else if ((p.overrideActive || isAwakened) && Math.abs(p.vx) > 150) {
       const exhaustAng = p.vx >= 0 ? Math.PI : 0;
       const spdInt = Math.min(1.1, Math.abs(p.vx) / 390);
-      drawJetPlume(ctx, p.x - p.dir * 24, p.y - 52, exhaustAng - p.dir * 0.16, 46, 11, 'gold', time, spdInt);
-      drawJetPlume(ctx, p.x - p.dir * 22, p.y - 36, exhaustAng + p.dir * 0.10, 36, 9, 'gold', time, spdInt * 0.82);
-    } else if (!p.grounded && p.overrideActive) {
-      drawJetPlume(ctx, p.x - p.dir * 16, p.y - 28, Math.PI * 0.5, 28, 9, 'gold', time, 0.55);
+      drawJetPlume(ctx, p.x - p.dir * 26, p.y - 56, exhaustAng - p.dir * 0.16, 48, 11, boosterTheme, time, spdInt);
+      drawJetPlume(ctx, p.x - p.dir * 24, p.y - 38, exhaustAng + p.dir * 0.10, 38, 9, boosterTheme, time, spdInt * 0.82);
+    } else if (!p.grounded && (p.overrideActive || isAwakened)) {
+      drawJetPlume(ctx, p.x - p.dir * 16, p.y - 34, Math.PI * 0.5, 30, 9, boosterTheme, time, 0.55);
     }
 
     // Subtle temporary hover thruster fuel micro-bar while hovering or recharging
@@ -2440,7 +2510,7 @@ const Renderer = (() => {
       ctx.beginPath();
       ctx.roundRect(p.x - bw * 0.5, p.y + 8, bw, 6, 3);
       ctx.fill();
-      ctx.fillStyle = frac < 0.25 ? '#ff5964' : (p.overrideActive ? '#ffd166' : '#38f9d7');
+      ctx.fillStyle = frac < 0.25 ? '#ff5964' : (p.overrideActive ? '#ffd166' : (isAwakened ? '#34d399' : '#38f9d7'));
       ctx.beginPath();
       ctx.roundRect(p.x - bw * 0.5 + 1, p.y + 9, (bw - 2) * frac, 4, 2);
       ctx.fill();
@@ -2465,7 +2535,11 @@ const Renderer = (() => {
     ctx.save();
     ctx.translate(p.x + jitterX, p.y + bobY + jitterY);
     ctx.globalAlpha = invulnAlpha;
-    if (sheet && sheet.complete) {
+    if (isAwakened) {
+      drawSingleSprite(ctx, 'heroAwakened', drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
+        sx, sy, tilt, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 3.1
+      });
+    } else if (sheet && sheet.complete) {
       drawSheetFrame(ctx, 'heroSheet', frameIdx, frameCount, drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
         sx, sy, tilt, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 1.7
       });
@@ -2494,7 +2568,7 @@ const Renderer = (() => {
 
     const aimAng = p.aimAngle !== undefined ? p.aimAngle : (p.dir > 0 ? 0 : Math.PI);
     const pivotX = p.x;
-    const pivotY = p.y + bobY - (p.sliding ? 26 : 38);
+    const pivotY = p.y + bobY - (p.sliding ? 26 : (isAwakened ? 44 : 38));
     const muzzleX = pivotX + Math.cos(aimAng) * 38;
     const muzzleY = pivotY + Math.sin(aimAng) * 38;
     if (p.muzzleTimer > 0) {
@@ -2502,7 +2576,7 @@ const Renderer = (() => {
       ctx.translate(muzzleX, muzzleY);
       ctx.rotate(aimAng);
       const mr = 14 + p.muzzleTimer * 140;
-      ctx.fillStyle = p.overrideActive ? '#ffd166' : '#58f5cb';
+      ctx.fillStyle = p.overrideActive ? '#ffd166' : (isAwakened ? '#ff4d6d' : '#58f5cb');
       drawStar(ctx, 0, 0, 4, mr, mr * 0.35);
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
@@ -2539,15 +2613,30 @@ const Renderer = (() => {
       ctx.rotate(sAng);
       drawSaberCrescentArc(ctx, {
         prog,
-        outerR: pow ? 114 : 92,
-        maxThick: pow ? 64 : 52,
-        edgeColor: pow ? '#ff2b55' : '#00e064',
-        midColor: pow ? '#ff7b93' : '#32ff9f',
+        outerR: isAwakened ? (pow ? 132 : 114) : (pow ? 114 : 92),
+        maxThick: isAwakened ? (pow ? 72 : 60) : (pow ? 64 : 52),
+        edgeColor: pow ? '#ff2b55' : (isAwakened ? '#ef233c' : '#00e064'),
+        midColor: pow ? '#ff9f1c' : (isAwakened ? '#32ff9f' : '#32ff9f'),
         coreColor: pow ? '#fff9e6' : '#ffffff',
-        echoColor: pow ? 'rgba(139, 36, 255, 0.55)' : 'rgba(92, 48, 255, 0.52)',
+        echoColor: pow ? 'rgba(139, 36, 255, 0.55)' : (isAwakened ? 'rgba(16, 224, 148, 0.52)' : 'rgba(92, 48, 255, 0.52)'),
         flipY,
         time
       });
+      if (isAwakened) {
+        // Tiger Pierce counter-slash dual-katana crescent!
+        ctx.rotate(0.18 * flipY);
+        drawSaberCrescentArc(ctx, {
+          prog: Math.min(1, prog * 1.08),
+          outerR: pow ? 106 : 88,
+          maxThick: pow ? 46 : 38,
+          edgeColor: '#10b981',
+          midColor: '#ffd166',
+          coreColor: '#ffffff',
+          echoColor: 'rgba(255, 43, 85, 0.45)',
+          flipY: -flipY,
+          time
+        });
+      }
       ctx.restore();
     }
 
@@ -3303,15 +3392,16 @@ const Renderer = (() => {
     const alpha = Math.min(fadeIn, fadeOut);
     const isFinal = cut.kind === 'final';
     const isOverride = cut.kind === 'override';
+    const isAwakened = cut.kind === 'awakened';
     const isBoss = cut.kind === 'boss';
-    const primary = isBoss ? '#ff4d6d' : (isFinal ? '#ffd166' : (isOverride ? '#f59e0b' : '#2be0a6'));
-    const secondary = isBoss ? '#ffd166' : (isFinal ? '#ff4d6d' : (isOverride ? '#ef4444' : '#38bdf8'));
+    const primary = isBoss ? '#ff4d6d' : (isAwakened ? '#ef233c' : (isFinal ? '#ffd166' : (isOverride ? '#f59e0b' : '#2be0a6')));
+    const secondary = isBoss ? '#ffd166' : (isAwakened ? '#10b981' : (isFinal ? '#ff4d6d' : (isOverride ? '#ef4444' : '#38bdf8')));
 
     ctx.save();
 
-    // Cinema letterbox bars on Final Charge / Override / Boss EX
-    if (isFinal || isOverride || isBoss) {
-      const barH = (isFinal ? 74 : 52) * alpha;
+    // Cinema letterbox bars on Final Charge / Override / Awakened / Boss EX
+    if (isFinal || isOverride || isAwakened || isBoss) {
+      const barH = (isFinal || isAwakened ? 74 : 52) * alpha;
       ctx.fillStyle = 'rgba(5, 10, 20, 0.92)';
       ctx.fillRect(0, 0, GAME_W, barH);
       ctx.fillRect(0, GAME_H - barH, GAME_W, barH);
@@ -3339,7 +3429,7 @@ const Renderer = (() => {
     // Deep dark gradient backing
     const bg = ctx.createLinearGradient(0, 0, GAME_W, bandH);
     bg.addColorStop(0, '#071022');
-    bg.addColorStop(0.5, isBoss ? '#3b0b1e' : (isFinal ? '#331606' : '#0f2b3a'));
+    bg.addColorStop(0.5, isBoss || isAwakened ? '#3b0b1e' : (isFinal ? '#331606' : '#0f2b3a'));
     bg.addColorStop(1, '#091529');
     ctx.globalAlpha = alpha * 0.93;
     ctx.fillStyle = bg;
@@ -3358,7 +3448,8 @@ const Renderer = (() => {
     }
 
     // Sweeping dramatic SD Mecha Cut-In Portrait!
-    const art = cut.bossArt ? imgs[cut.bossArt] : (cut.bossKind ? (cut.bossKind === 'astro' ? imgs.zakuRed : imgs.rx78) : imgs.hero);
+    const heroArt = (cut.awakened && imgs.heroAwakened && imgs.heroAwakened.complete) ? imgs.heroAwakened : imgs.hero;
+    const art = cut.bossArt ? imgs[cut.bossArt] : (cut.bossKind ? (cut.bossKind === 'astro' ? imgs.zakuRed : imgs.rx78) : heroArt);
     if (art && art.complete) {
       const targetH = cut.kind === 'charge' ? 235 : 370;
       const targetW = targetH * (art.width / art.height);
@@ -3565,7 +3656,7 @@ const Renderer = (() => {
   return {
     initAssets,
     getPattern,
-    getPortrait: () => imgs.portrait,
+    getPortrait: (awakened = false) => (awakened && imgs.heroAwakenedPortrait && imgs.heroAwakenedPortrait.complete) ? imgs.heroAwakenedPortrait : imgs.portrait,
     getHero: () => imgs.hero,
     getBossPortrait: (kind, form = 1) => {
       if (kind === 'astro') return imgs.zakuRedPortrait;

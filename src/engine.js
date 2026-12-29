@@ -58,6 +58,7 @@ const Game = (() => {
   let retries = 0;
   let boltsFound = 0;
   let unlockedAstro = false;
+  let awakenedUnlocked = false;
   let lastCheckpoint = { x: 110, y: FLOOR_Y - 10, area: 1 };
   let defeatedBosses = new Set();
 
@@ -262,6 +263,7 @@ const Game = (() => {
       retries = 0;
       boltsFound = 0;
       unlockedAstro = false;
+      awakenedUnlocked = false;
       defeatedBosses = new Set();
       lastCheckpoint = { x: 120, y: FLOOR_Y, area: 1 };
     } else {
@@ -323,10 +325,11 @@ const Game = (() => {
       smokeTimer: 0,
       aimAngle: 0,
       slashAngle: 0,
-      hoverFuel: 100,
-      hoverMax: 100,
+      hoverFuel: awakenedUnlocked ? 135 : 100,
+      hoverMax: awakenedUnlocked ? 135 : 100,
       hovering: false,
       airTime: 0,
+      awakened: awakenedUnlocked,
       dyingTimer: 0,
       dead: false
     };
@@ -1046,10 +1049,43 @@ const Game = (() => {
     shake = Math.max(shake, 10);
     flashAlpha = 0.35;
     flashColor = '#ffd166';
-    superCutIn = { kind: 'override', kicker: 'EX LIMITER SYSTEM // ACTIVE', title: 'OVERRIDE RELEASE!', life: 0.92, age: 0 };
+    superCutIn = { kind: 'override', awakened: !!player.awakened, kicker: 'EX LIMITER SYSTEM // ACTIVE', title: player.awakened ? 'ASTRAY OVERRIDE!' : 'OVERRIDE RELEASE!', life: 0.92, age: 0 };
     hitstop = 0.14;
     addBurst(player.x, player.y - 44, ['#ffd166', '#ff4d6d', '#ffffff'], 28, 380);
     addPopup(player.x, player.y - 110, 'OVERRIDE!!', '#ffd166', 24);
+  }
+
+  function awakenPlayer() {
+    if (!player || awakenedUnlocked) return;
+    awakenedUnlocked = true;
+    player.awakened = true;
+    player.hoverMax = 135;
+    player.hoverFuel = 135;
+    player.hp = player.maxHp;
+    player.weaponEnergy = player.maxWeaponEnergy;
+    player.burnoutTimer = 0;
+    player.overrideGauge = 100;
+    player.invuln = Math.max(player.invuln, 1.4);
+
+    AudioSys.sfx.overrideOn();
+    AudioSys.sfx.chipUnlock();
+    hitstop = 0.22;
+    slowMo = 0.45;
+    shake = Math.max(shake, 18);
+    flashAlpha = 0.65;
+    flashColor = '#ffe4e6';
+    superCutIn = {
+      kind: 'awakened',
+      awakened: true,
+      kicker: '6 BOLTS RESONANCE // EX AWAKENING',
+      title: 'ASTRAY RED FRAME CUSTOM!',
+      life: 1.45,
+      age: 0
+    };
+    shockwaves.push({ x: player.x, y: player.y - 44, r0: 16, r1: 220, age: 0, life: 0.42, color: '#ff2b55', lw: 10 });
+    shockwaves.push({ x: player.x, y: player.y - 44, r0: 10, r1: 165, age: 0.04, life: 0.36, color: '#10b981', lw: 6 });
+    spawnMechExplosion(player.x, player.y - 44, 0.9);
+    addPopup(player.x, player.y - 122, 'AWAKENED!! DUAL KATANA!', '#ff5964', 24);
   }
 
   function onLeftDown() {
@@ -1092,9 +1128,9 @@ const Game = (() => {
         vx: cosA * speed,
         vy: sinA * speed,
         angle: ang,
-        r: 10,
-        dmg: player.overrideActive ? 12 : 10,
-        override: player.overrideActive,
+        r: player.awakened ? 12 : 10,
+        dmg: (player.overrideActive ? 12 : 10) + (player.awakened ? 3 : 0),
+        override: player.overrideActive || player.awakened,
         pierce: false,
         guardBreak: false,
         life: 1.15
@@ -1233,25 +1269,26 @@ const Game = (() => {
 
     if (wpn.id === 'katana') {
       const chip = CHIPS[selectedChipId];
+      const aw = !!player.awakened;
       player.slashTimer = 0.24;
       player.slashMax = 0.24;
       player.slashFlipY = (player.slashFlipY || 1) * -1;
-      player.slashPowered = powered;
+      player.slashPowered = powered || aw;
       player.slashAngle = ang;
       player.slashHitSet = new Set();
-      player.specialCd = 0.34;
+      player.specialCd = aw ? 0.26 : 0.34;
       // Snappy directional iai lunge toward the cursor
-      player.vx = cosA * (powered ? 310 : 210);
+      player.vx = cosA * (powered ? 310 : (aw ? 265 : 210));
       if (sinA < -0.35 && !player.grounded) {
-        player.vy = Math.min(player.vy, sinA * (powered ? 260 : 190));
+        player.vy = Math.min(player.vy, sinA * (powered ? 260 : (aw ? 225 : 190)));
       }
-      AudioSys.sfx.katana(powered);
+      AudioSys.sfx.katana(powered || aw);
       // Instant sweeping spark arcs along the beam saber crescent edge
-      const sparkCount = powered ? 14 : 9;
+      const sparkCount = (powered || aw) ? 14 : 9;
       for (let s = 0; s < sparkCount; s++) {
         const u = s / (sparkCount - 1);
         const sa = ang + (-1.65 + u * 3.1) * player.slashFlipY;
-        const sr = (powered ? 94 : 74) * (0.78 + Math.random() * 0.28);
+        const sr = (aw ? 102 : (powered ? 94 : 74)) * (0.78 + Math.random() * 0.28);
         const sp = 140 + Math.random() * 180;
         const tangent = sa + Math.PI * 0.5 * player.slashFlipY;
         particles.push({
@@ -1259,9 +1296,9 @@ const Game = (() => {
           y: originY + sinA * 18 + Math.sin(sa) * sr,
           vx: Math.cos(tangent) * sp + Math.cos(sa) * 55,
           vy: Math.sin(tangent) * sp + Math.sin(sa) * 55,
-          size: powered ? 3.2 : 2.5,
+          size: (powered || aw) ? 3.2 : 2.5,
           len: 14 + Math.random() * 14,
-          color: s % 2 === 0 ? '#ffffff' : (powered ? '#ff6b8b' : '#2dff9f'),
+          color: s % 2 === 0 ? '#ffffff' : (powered ? '#ff6b8b' : (aw ? '#10b981' : '#2dff9f')),
           life: 0.16 + Math.random() * 0.14,
           age: 0,
           grav: 0,
@@ -1270,26 +1307,50 @@ const Game = (() => {
         });
       }
       // Launch luminous crescent wave blade along cursor aim vector
-      const spd = powered ? 760 : 660;
+      const spd = (powered || aw) ? 790 : 660;
+      const baseDmg = Math.round(((powered ? 54 : 30) + (aw ? 16 : 0)) * chip.katanaMult);
       projectiles.push({
         owner: 'player',
         kind: 'wave',
-        powered,
+        powered: powered || aw,
+        awakened: aw,
         x: player.x + cosA * 44,
         y: originY + sinA * 44,
         vx: cosA * spd,
         vy: sinA * spd,
         angle: ang,
-        r: powered ? 48 : 34,
-        dmg: Math.round((powered ? 54 : 30) * chip.katanaMult),
+        r: (powered || aw) ? 50 : 34,
+        dmg: baseDmg,
         pierce: true,
         guardBreak: true,
         hitSet: new Set(),
         seed: Math.random() * 100,
-        life: powered ? 1.05 : 0.78
+        life: (powered || aw) ? 1.08 : 0.78
       });
+      if (aw && powered) {
+        // Awakened + Override launches a second staggered Tiger Pierce crescent wave!
+        const a2 = ang + 0.14 * player.slashFlipY;
+        projectiles.push({
+          owner: 'player',
+          kind: 'wave',
+          powered: true,
+          awakened: true,
+          x: player.x + Math.cos(a2) * 34,
+          y: originY + Math.sin(a2) * 34,
+          vx: Math.cos(a2) * 740,
+          vy: Math.sin(a2) * 740,
+          angle: a2,
+          r: 42,
+          dmg: Math.round(baseDmg * 0.68),
+          pierce: true,
+          guardBreak: true,
+          hitSet: new Set(),
+          seed: Math.random() * 100,
+          life: 0.92
+        });
+      }
       if (powered) {
-        addPopup(player.x, player.y - 106, 'POWER WAVE!', '#ff758f', 16);
+        addPopup(player.x, player.y - 106, aw ? 'TWIN GERBERA WAVE!' : 'POWER WAVE!', '#ff758f', 16);
         shake = Math.max(shake, 6);
       }
     } else {
@@ -1774,7 +1835,7 @@ const Game = (() => {
     // Charge shot update (Hold Left Click / J only — no auto-charge)
     const holdingCharge = mouse.left;
     if (holdingCharge) {
-      const rate = p.overrideActive ? 1.38 : 1.0;
+      const rate = (p.overrideActive ? 1.38 : 1.0) * (p.awakened ? 1.2 : 1.0);
       p.chargeTime += dt * rate;
       const prevTier = p.chargeTier;
       if (p.overrideActive && p.chargeTime >= 1.32) {
@@ -1833,7 +1894,7 @@ const Game = (() => {
         });
       }
     } else {
-      const moveSpeed = p.overrideActive ? 415 : 355;
+      const moveSpeed = (p.overrideActive ? 415 : 355) * (p.awakened ? 1.12 : 1.0);
       let targetVx = 0;
       if (left) { targetVx -= moveSpeed; if (!mouse.left) p.dir = -1; }
       if (right) { targetVx += moveSpeed; if (!mouse.left) p.dir = 1; }
@@ -1853,9 +1914,9 @@ const Game = (() => {
       } else {
         p.vx += Math.sign(desired - p.vx) * accel * dt;
       }
-      if (p.overrideActive && Math.abs(p.vx) > 220 && Math.random() < 0.4) {
+      if ((p.overrideActive || p.awakened) && Math.abs(p.vx) > 220 && Math.random() < 0.4) {
         const fIdx = p.grounded ? (4 + (Math.floor(p.animTime * 14) % 6)) : (p.vy < -180 ? 10 : 12);
-        p.trails.push({ x: p.x, y: p.y, dir: p.dir, tilt: 0, h: 104, alpha: 0.65, override: true, frameIdx: fIdx });
+        p.trails.push({ x: p.x, y: p.y, dir: p.dir, tilt: 0, h: p.awakened ? 124 : 104, alpha: 0.65, override: p.overrideActive, awakened: !!p.awakened, frameIdx: fIdx });
       }
       // Subtle jet booster sparks while ascending or sprinting in Override
       if ((!p.grounded && p.vy < -70 && Math.random() < 0.7) || (p.overrideActive && Math.abs(p.vx) > 200 && Math.random() < 0.55)) {
@@ -2049,7 +2110,7 @@ const Game = (() => {
 
     // Katana melee hitbox + PROJECTILE DEFLECT! (aimed 360° toward cursor)
     if (p.slashTimer > 0) {
-      const reach = p.slashPowered ? 114 : 94;
+      const reach = p.awakened ? (p.slashPowered ? 134 : 116) : (p.slashPowered ? 114 : 94);
       const cx = p.x;
       const cy = p.y - 44;
       const sAng = p.slashAngle !== undefined ? p.slashAngle : (p.dir > 0 ? 0 : Math.PI);
@@ -2067,7 +2128,7 @@ const Game = (() => {
             pr.vx = Math.cos(defAng) * 780;
             pr.vy = Math.sin(defAng) * 780;
             pr.angle = defAng;
-            pr.dmg = 22;
+            pr.dmg = p.awakened ? 28 : 22;
             pr.life = 0.9;
             pr.kind = 'buster';
             pr.override = true;
@@ -2085,7 +2146,8 @@ const Game = (() => {
         if (rectHitsSlashArc(e.x - e.w * 0.5, e.y - e.h, e.w, e.h, cx, cy, reach, sAng, halfArc)) {
           p.slashHitSet.add(e.id);
           const hitDir = Math.abs(Math.cos(sAng)) < 0.45 ? e.dir : (Math.cos(sAng) >= 0 ? 1 : -1);
-          hitEnemy(e, p.slashPowered ? 72 : 46, true, hitDir);
+          hitEnemy(e, (p.slashPowered ? 72 : 46) + (p.awakened ? 18 : 0), true, hitDir);
+          if (p.awakened && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 2);
         }
       }
 
@@ -2093,7 +2155,8 @@ const Game = (() => {
       if (boss && !p.slashHitSet.has('boss')) {
         if (rectHitsSlashArc(boss.x - boss.w * 0.5, boss.y - boss.h, boss.w, boss.h, cx, cy, reach, sAng, halfArc)) {
           p.slashHitSet.add('boss');
-          hitBoss(p.slashPowered ? 70 : 48, true);
+          hitBoss((p.slashPowered ? 70 : 48) + (p.awakened ? 18 : 0), true);
+          if (p.awakened && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 3);
         }
       }
     }
@@ -3121,6 +3184,9 @@ const Game = (() => {
             if (pr.hitSet) pr.hitSet.add(e.id);
             const hitDir = Math.abs(pr.vx) < Math.abs(pr.vy) * 0.55 ? e.dir : Math.sign(pr.vx || 1);
             hitEnemy(e, pr.dmg, pr.guardBreak, hitDir);
+            if (pr.awakened && player && player.hp < player.maxHp) {
+              player.hp = Math.min(player.maxHp, player.hp + 1);
+            }
             if (!pr.pierce) {
               removed = true;
               break;
@@ -3133,6 +3199,9 @@ const Game = (() => {
               pr.y + pr.r > boss.y - boss.h && pr.y - pr.r < boss.y) {
             if (pr.hitSet) pr.hitSet.add('boss');
             hitBoss(pr.dmg, pr.guardBreak, pr.kind === 'astro');
+            if (pr.awakened && player && player.hp < player.maxHp) {
+              player.hp = Math.min(player.maxHp, player.hp + 2);
+            }
             if (!pr.pierce) removed = true;
             else {
               addParticles(pr.x, pr.y, 10, '#ffe588', 220, 5, 0.28, 0);
@@ -3201,6 +3270,9 @@ const Game = (() => {
         AudioSys.sfx.pickup('bolt');
         addBurst(b.x, b.y, ['#ffd166', '#ffffff', '#58f5cb'], 14, 220);
         addPopup(b.x, b.y - 26, `BOLT ${boltsFound}/6`, '#ffd166', 18);
+        if (boltsFound >= 6 && !awakenedUnlocked) {
+          awakenPlayer();
+        }
       }
     }
   }
@@ -3691,11 +3763,11 @@ const Game = (() => {
     ctx.beginPath();
     ctx.roundRect(14, 14, 68, 68, 6);
     ctx.fill();
-    ctx.strokeStyle = p.overrideActive ? '#ffd166' : 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = p.overrideActive ? 3 : 2;
+    ctx.strokeStyle = p.overrideActive ? '#ffd166' : (p.awakened ? '#ef233c' : 'rgba(255, 255, 255, 0.45)');
+    ctx.lineWidth = (p.overrideActive || p.awakened) ? 3 : 2;
     ctx.stroke();
 
-    const port = Renderer.getPortrait();
+    const port = Renderer.getPortrait(p.awakened);
     const hpFrac = p.hp / p.maxHp;
     if (port && port.complete) {
       ctx.save();
@@ -3805,9 +3877,10 @@ const Game = (() => {
     ctx.fillText(`SCORE ${Math.round(score).toLocaleString()}`, rx, 51);
 
     ctx.font = '800 12px "Segoe UI", system-ui, sans-serif';
-    ctx.strokeText(`BOLTS ${boltsFound}/6   AREA ${currentAreaId}/3   ${fpsDisplay} FPS`, rx, 69);
-    ctx.fillStyle = fpsDisplay >= 30 ? '#5eead4' : '#f87171';
-    ctx.fillText(`BOLTS ${boltsFound}/6   AREA ${currentAreaId}/3   ${fpsDisplay} FPS`, rx, 69);
+    const boltHudLabel = p.awakened ? 'BOLTS 6/6 · AWAKENED' : `BOLTS ${boltsFound}/6`;
+    ctx.strokeText(`${boltHudLabel}   AREA ${currentAreaId}/3   ${fpsDisplay} FPS`, rx, 69);
+    ctx.fillStyle = p.awakened ? '#ff758f' : (fpsDisplay >= 30 ? '#5eead4' : '#f87171');
+    ctx.fillText(`${boltHudLabel}   AREA ${currentAreaId}/3   ${fpsDisplay} FPS`, rx, 69);
 
     if (combo >= 2) {
       ctx.font = '900 16px "Segoe UI", system-ui, sans-serif';

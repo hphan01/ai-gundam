@@ -10,6 +10,8 @@ def b64(name):
 
 hero_b64 = b64('gundam_hero.webp')
 port_b64 = b64('gundam_portrait.webp')
+hero_aw_b64 = b64('gundam_awakened.webp')
+hero_aw_port_b64 = b64('gundam_awakened_portrait.webp')
 zw_b64 = b64('zaku_white.webp')
 zr_b64 = b64('zaku_red.webp')
 zg_b64 = b64('zaku_green.webp')
@@ -230,6 +232,8 @@ html = f"""<!DOCTYPE html>
     window.GAME_ASSETS = {{
       hero: "data:image/webp;base64,{hero_b64}",
       portrait: "data:image/webp;base64,{port_b64}",
+      heroAwakened: "data:image/webp;base64,{hero_aw_b64}",
+      heroAwakenedPortrait: "data:image/webp;base64,{hero_aw_port_b64}",
       zakuWhite: "data:image/webp;base64,{zw_b64}",
       zakuRed: "data:image/webp;base64,{zr_b64}",
       zakuGreen: "data:image/webp;base64,{zg_b64}",
