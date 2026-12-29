@@ -1712,19 +1712,20 @@ const Game = (() => {
         player.vy = jumpFrac < 1 ? -280 : hoverBob * 4;
         player.grounded = false;
         player.hovering = true;
+        player.powerupPose = true;
         player.animTime += dt;
       }
-      if (absorbSeq.age >= 0.42 && absorbSeq.age <= dur - 0.12) {
-        shake = Math.max(shake, 2.2 + Math.min(1, (absorbSeq.age - 0.42) / (dur - 0.54)) * 3.8);
+      if (absorbSeq.age >= 0.25 && absorbSeq.age <= dur - 0.10) {
+        shake = Math.max(shake, 2.4 + Math.min(1, (absorbSeq.age - 0.25) / (dur - 0.45)) * 4.2);
         const targetChime = Math.floor((absorbSeq.age - 0.42) / 0.16);
-        if (targetChime > absorbSeq.chimeIdx) {
+        if (absorbSeq.age >= 0.42 && targetChime > absorbSeq.chimeIdx) {
           absorbSeq.chimeIdx = targetChime;
           AudioSys.sfx.absorbTick(targetChime);
         }
-        // Converging boss core energy particles + rising DBZ ki aura embers
-        if (Math.random() < 0.78) {
+        // Converging boss core energy streaks
+        if (Math.random() < 0.72) {
           const ang = Math.random() * Math.PI * 2;
-          const dist = 70 + Math.random() * 65;
+          const dist = 80 + Math.random() * 85;
           const gx = player.x + Math.cos(ang) * dist;
           const gy = (player.y - 44) + Math.sin(ang) * dist;
           particles.push({
@@ -1732,26 +1733,46 @@ const Game = (() => {
             vx: (player.x - gx) * 5.2,
             vy: ((player.y - 44) - gy) * 5.2,
             size: 2.6 + Math.random() * 2,
-            len: 12,
-            color: Math.random() < 0.45 ? '#ffd166' : '#ff758f',
-            life: 0.22,
+            len: 14,
+            color: Math.random() < 0.45 ? '#fde047' : '#fb923c',
+            life: 0.24,
             age: 0,
             grav: 0,
             streak: true
           });
         }
-        if (Math.random() < 0.65) {
+        // Dense blazing orange-gold-white inferno embers rising from beneath the Gundam (matches ref images!)
+        for (let k = 0; k < 2; k++) {
+          if (Math.random() < 0.85) {
+            particles.push({
+              x: player.x + (Math.random() - 0.5) * 260,
+              y: player.y + 10 + Math.random() * 14,
+              vx: (Math.random() - 0.5) * 90,
+              vy: -(160 + Math.random() * 290),
+              size: 2.0 + Math.random() * 3.4,
+              len: 14 + Math.random() * 14,
+              color: Math.random() < 0.25 ? '#fff7cd' : (Math.random() < 0.55 ? '#fde047' : '#fb923c'),
+              life: 0.55 + Math.random() * 0.45,
+              age: 0,
+              grav: -160,
+              streak: Math.random() < 0.55
+            });
+          }
+        }
+        // Subtle cool electric cyan reactor vent sparks around waist
+        if (Math.random() < 0.42) {
+          const side = Math.random() < 0.5 ? -1 : 1;
           particles.push({
-            x: player.x + (Math.random() - 0.5) * 95,
-            y: FLOOR_Y - 6,
-            vx: (Math.random() - 0.5) * 28,
-            vy: -(240 + Math.random() * 260),
-            size: 2.2 + Math.random() * 2,
-            len: 18,
-            color: Math.random() < 0.55 ? '#ffe07d' : '#ff6b8b',
-            life: 0.55,
+            x: player.x + side * (16 + Math.random() * 14),
+            y: player.y - (player.awakened ? 46 : 36) + (Math.random() - 0.5) * 12,
+            vx: side * (55 + Math.random() * 65),
+            vy: -(45 + Math.random() * 90),
+            size: 2.2 + Math.random() * 1.8,
+            len: 10,
+            color: Math.random() < 0.5 ? '#e0f2fe' : '#38bdf8',
+            life: 0.28 + Math.random() * 0.14,
             age: 0,
-            grav: -120,
+            grav: -40,
             streak: true
           });
         }
@@ -1761,8 +1782,9 @@ const Game = (() => {
       updatePopups(dt);
       if (absorbSeq.age >= dur) {
         absorbSeq = null;
+        if (player) player.powerupPose = false;
         flashAlpha = 0.85;
-        flashColor = '#fff6f8';
+        flashColor = '#fff6f0';
         showWeaponGetScreen();
       }
       return;
@@ -3844,7 +3866,10 @@ const Game = (() => {
       // Boss
       if (boss) Renderer.drawBoss(ctx, boss, worldTime);
 
-      // Player (ACTUAL Gundam cutout + dynamic VFX!)
+      // Rear fiery smoke, shoulder pillars, cyan waist glow & core stream BEHIND Gundam
+      if (absorbSeq) Renderer.drawWeaponAbsorbBack(ctx, absorbSeq, player, worldTime);
+
+      // Player (ACTUAL Gundam cutout / Burning Gundam power-up stance + dynamic VFX!)
       if (player) Renderer.drawPlayer(ctx, player, worldTime);
 
       // Projectiles

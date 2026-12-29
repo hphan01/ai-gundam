@@ -27,6 +27,8 @@ zr_port_b64 = b64('zaku_red_portrait.webp')
 
 hero_sheet_b64 = b64('sheets/hero_sheet.webp')
 hero_aw_sheet_b64 = b64('sheets/hero_awakened_sheet.webp')
+hero_powerup_b64 = b64('sheets/hero_powerup.webp')
+hero_aw_powerup_b64 = b64('sheets/hero_awakened_powerup.webp')
 zg_sheet_b64 = b64('sheets/zaku_green_sheet.webp')
 zgold_sheet_b64 = b64('sheets/zaku_gold_sheet.webp')
 zw_sheet_b64 = b64('sheets/zaku_white_sheet.webp')
@@ -302,6 +304,8 @@ html = f"""<!DOCTYPE html>
       zakuRedPortrait: "data:image/webp;base64,{zr_port_b64}",
       heroSheet: "data:image/webp;base64,{hero_sheet_b64}",
       heroAwakenedSheet: "data:image/webp;base64,{hero_aw_sheet_b64}",
+      heroPowerup: "data:image/webp;base64,{hero_powerup_b64}",
+      heroAwakenedPowerup: "data:image/webp;base64,{hero_aw_powerup_b64}",
       zakuGreenSheet: "data:image/webp;base64,{zg_sheet_b64}",
       zakuGoldSheet: "data:image/webp;base64,{zgold_sheet_b64}",
       zakuWhiteSheet: "data:image/webp;base64,{zw_sheet_b64}",
