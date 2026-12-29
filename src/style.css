@@ -4,12 +4,17 @@
   padding: 0;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
   background: #0d1624;
   color: #f4f7fb;
   font-family: "Segoe UI", "Trebuchet MS", system-ui, -apple-system, sans-serif;
@@ -19,21 +24,25 @@ html, body {
   position: relative;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   background: radial-gradient(circle at 50% 38%, #1d2f4d 0%, #0b1320 75%);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  touch-action: none;
 }
 
 #game-frame {
   position: relative;
-  width: min(100vw, calc(100vh * 16 / 9));
-  height: min(100vh, calc(100vw * 9 / 16));
+  width: min(100%, calc(100dvh * 16 / 9));
+  height: min(100dvh, calc(100vw * 9 / 16));
   max-width: 100%;
   max-height: 100%;
   overflow: hidden;
   background: #10203a;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(245, 200, 92, 0.28);
+  touch-action: none;
 }
 
 #game-canvas {
@@ -41,6 +50,7 @@ html, body {
   width: 100%;
   height: 100%;
   cursor: crosshair;
+  touch-action: none;
 }
 
 /* Overlays */
@@ -459,13 +469,389 @@ html, body {
 @media (max-width: 720px) {
   #title-screen {
     flex-direction: column;
-    padding: 18px;
+    padding: 14px 16px;
     justify-content: center;
+    overflow-y: auto;
   }
   .title-right {
     display: none;
   }
+  .title-left {
+    max-width: 100%;
+    gap: 10px;
+  }
+  .chip-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .chip-card {
+    padding: 7px 8px;
+  }
+  .chip-card-desc {
+    display: none;
+  }
+  .btn-primary {
+    padding: 10px 26px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 520px) {
   .chip-grid {
     grid-template-columns: 1fr;
   }
+  .chip-card-desc {
+    display: block;
+  }
 }
+
+@media (max-height: 500px) and (pointer: coarse) {
+  #title-screen {
+    padding: 12px 22px;
+    gap: 14px;
+  }
+  .title-left {
+    gap: 8px;
+  }
+  .game-title {
+    font-size: clamp(24px, 7vh, 42px);
+  }
+  .controls-strip {
+    display: none;
+  }
+  .btn-primary {
+    padding: 9px 24px;
+    font-size: 14px;
+  }
+  .chip-card {
+    padding: 6px 8px;
+  }
+  .chip-card-desc {
+    font-size: 9.5px;
+    margin-top: 2px;
+  }
+  .hero-halo {
+    width: min(32vw, 220px);
+    height: min(32vw, 220px);
+  }
+}
+
+/* Larger finger targets on touch devices */
+@media (pointer: coarse) {
+  .hud-icon-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
+    border-radius: 6px;
+  }
+  .hud-icon-btn.hidden {
+    display: none;
+  }
+}
+
+.hud-icon-btn.hidden {
+  display: none;
+}
+
+/* ===== Multi-Touch Virtual Controls (iPad & iPhone) ===== */
+#touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding:
+    env(safe-area-inset-top)
+    max(14px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  touch-action: none;
+}
+
+#touch-controls.hidden {
+  display: none;
+}
+
+.touch-left,
+.touch-right {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.touch-left {
+  align-items: flex-start;
+}
+
+.touch-right {
+  align-items: flex-end;
+}
+
+.touch-btn {
+  pointer-events: auto;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 2px solid rgba(232, 206, 138, 0.48);
+  background: radial-gradient(circle at 35% 28%, rgba(28, 48, 78, 0.68), rgba(9, 18, 34, 0.72));
+  color: rgba(244, 248, 255, 0.92);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  touch-action: none;
+  transition: transform 0.06s ease, background 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease;
+}
+
+.touch-btn.pressed {
+  transform: scale(0.92);
+  border-color: #ffd166;
+  background: radial-gradient(circle at 35% 28%, rgba(56, 189, 248, 0.56), rgba(14, 34, 62, 0.86));
+  box-shadow: 0 0 16px rgba(255, 209, 102, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+/* Left D-Pad Cluster */
+.touch-dpad {
+  position: relative;
+  width: clamp(138px, 19vw, 178px);
+  height: clamp(96px, 13vw, 126px);
+  pointer-events: none;
+}
+
+.dpad-btn {
+  position: absolute;
+  width: clamp(50px, 7vw, 64px);
+  height: clamp(50px, 7vw, 64px);
+  border-radius: 14px;
+  font-size: clamp(18px, 2.4vw, 24px);
+  line-height: 1;
+}
+
+.dpad-left {
+  left: 0;
+  top: 0;
+}
+
+.dpad-right {
+  right: 0;
+  top: 0;
+}
+
+.dpad-down {
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: clamp(46px, 6.4vw, 58px);
+  height: clamp(42px, 5.8vw, 52px);
+  font-size: clamp(14px, 1.9vw, 18px);
+}
+
+.dpad-down.pressed {
+  transform: translateX(-50%) scale(0.92);
+}
+
+.dpad-hub {
+  position: absolute;
+  left: 50%;
+  top: 25px;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(255, 209, 102, 0.25);
+  border: 1px solid rgba(255, 209, 102, 0.35);
+}
+
+.touch-pill {
+  padding: 0 20px;
+  height: clamp(36px, 5vw, 44px);
+  border-radius: 999px;
+  font-size: clamp(11px, 1.3vw, 13px);
+  letter-spacing: 0.14em;
+  border-color: rgba(56, 232, 200, 0.56);
+  background: linear-gradient(180deg, rgba(16, 62, 72, 0.68), rgba(8, 28, 38, 0.78));
+  color: #b7fff0;
+  margin-left: 8px;
+}
+
+.touch-pill.pressed {
+  border-color: #5eead4;
+  background: linear-gradient(180deg, rgba(43, 224, 166, 0.72), rgba(14, 78, 68, 0.88));
+}
+
+/* Right Action Cluster */
+.touch-aux-row {
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.touch-chip {
+  height: clamp(34px, 4.6vw, 42px);
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: clamp(10px, 1.15vw, 12px);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.touch-chip.hidden {
+  display: none;
+}
+
+.touch-override {
+  border-color: rgba(245, 185, 66, 0.55);
+  background: linear-gradient(180deg, rgba(96, 52, 12, 0.62), rgba(44, 20, 8, 0.74));
+  color: #ffe3a1;
+  opacity: 0.52;
+}
+
+.touch-override.ready {
+  opacity: 1;
+  border-color: #ffd166;
+  background: linear-gradient(180deg, rgba(220, 120, 20, 0.78), rgba(145, 42, 24, 0.82));
+  color: #fff6db;
+  animation: overridePulse 1.4s ease-in-out infinite;
+}
+
+.touch-override.active {
+  opacity: 1;
+  border-color: #fff1b8;
+  background: linear-gradient(180deg, rgba(255, 77, 109, 0.86), rgba(217, 119, 6, 0.88));
+  color: #ffffff;
+}
+
+@keyframes overridePulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 209, 102, 0.35); }
+  50% { box-shadow: 0 0 22px rgba(255, 180, 50, 0.85); }
+}
+
+.touch-action-pad {
+  position: relative;
+  width: clamp(166px, 23vw, 218px);
+  height: clamp(118px, 16vw, 152px);
+  pointer-events: none;
+}
+
+.touch-circle {
+  position: absolute;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.touch-circle span {
+  font-size: clamp(18px, 2.5vw, 24px);
+}
+
+.touch-circle small {
+  margin-top: 2px;
+  font-size: clamp(8.5px, 1.05vw, 10px);
+  letter-spacing: 0.1em;
+  opacity: 0.9;
+}
+
+.touch-fire {
+  width: clamp(66px, 9.2vw, 84px);
+  height: clamp(66px, 9.2vw, 84px);
+  right: 0;
+  top: 0;
+  border-color: rgba(255, 209, 102, 0.72);
+  background: radial-gradient(circle at 35% 30%, rgba(217, 63, 76, 0.72), rgba(110, 22, 34, 0.8));
+}
+
+.touch-fire.pressed {
+  border-color: #ffe588;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 196, 61, 0.88), rgba(220, 38, 38, 0.92));
+  box-shadow: 0 0 22px rgba(255, 196, 61, 0.78);
+}
+
+.touch-jump {
+  width: clamp(60px, 8.4vw, 76px);
+  height: clamp(60px, 8.4vw, 76px);
+  right: clamp(72px, 10vw, 94px);
+  bottom: 0;
+  border-color: rgba(56, 232, 200, 0.72);
+  background: radial-gradient(circle at 35% 30%, rgba(16, 138, 128, 0.72), rgba(10, 48, 58, 0.82));
+}
+
+.touch-jump.pressed {
+  border-color: #5eead4;
+  background: radial-gradient(circle at 35% 30%, rgba(45, 212, 191, 0.9), rgba(14, 116, 144, 0.92));
+  box-shadow: 0 0 20px rgba(94, 234, 212, 0.72);
+}
+
+.touch-special {
+  width: clamp(50px, 7vw, 64px);
+  height: clamp(50px, 7vw, 64px);
+  left: 0;
+  top: clamp(16px, 2.2vw, 22px);
+  border-color: rgba(147, 197, 253, 0.72);
+  background: radial-gradient(circle at 35% 30%, rgba(37, 99, 235, 0.68), rgba(18, 34, 78, 0.8));
+}
+
+.touch-special.astro {
+  border-color: rgba(255, 117, 143, 0.82);
+  background: radial-gradient(circle at 35% 30%, rgba(190, 24, 93, 0.72), rgba(66, 16, 48, 0.84));
+}
+
+.touch-special.pressed {
+  border-color: #ffffff;
+  background: radial-gradient(circle at 35% 30%, rgba(96, 165, 250, 0.9), rgba(30, 64, 175, 0.95));
+}
+
+/* Portrait phone rotate banner */
+#rotate-hint {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px 7px 14px;
+  border-radius: 999px;
+  background: rgba(10, 22, 42, 0.9);
+  border: 1px solid rgba(255, 209, 102, 0.55);
+  color: #ffe588;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+#rotate-hint button {
+  appearance: none;
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+@media (orientation: portrait) and (max-width: 720px) {
+  #rotate-hint:not(.hidden) {
+    display: flex;
+  }
+}
+
+/* Slightly more generous layout on iPad portrait */
+@media (orientation: portrait) and (min-width: 721px) and (pointer: coarse) {
+  #touch-controls {
+    padding-bottom: max(36px, env(safe-area-inset-bottom));
+    padding-left: max(24px, env(safe-area-inset-left));
+    padding-right: max(24px, env(safe-area-inset-right));
+  }
+}
+

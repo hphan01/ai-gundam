@@ -11,6 +11,20 @@ const Game = (() => {
   const hudButtons = document.getElementById('hud-buttons');
   const muteBtn = document.getElementById('mute-btn');
   const titleGundamImg = document.getElementById('title-gundam');
+  const touchControlsEl = document.getElementById('touch-controls');
+  const touchToggleBtn = document.getElementById('touch-toggle-btn');
+  const touchDpadEl = document.getElementById('touch-dpad');
+  const touchSlideBtn = document.getElementById('touch-slide');
+  const touchJumpBtn = document.getElementById('touch-jump');
+  const touchFireBtn = document.getElementById('touch-fire');
+  const touchSpecialBtn = document.getElementById('touch-special');
+  const touchSpecialIcon = document.getElementById('touch-special-icon');
+  const touchSpecialLabel = document.getElementById('touch-special-label');
+  const touchOverrideBtn = document.getElementById('touch-override');
+  const touchWeaponBtn = document.getElementById('touch-weapon');
+  const touchWeaponLabel = document.getElementById('touch-weapon-label');
+  const rotateHintEl = document.getElementById('rotate-hint');
+  const rotateDismissBtn = document.getElementById('rotate-dismiss-btn');
 
   // High-level state
   let mode = 'title'; // title | playing | paused | clear | gameover
@@ -70,6 +84,82 @@ const Game = (() => {
   let prevJumpHeld = false;
   let leftPressedAt = 0;
 
+  // Touch / iPad & iPhone state
+  const isTouchDevice = Boolean(
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    ('ontouchstart' in window) ||
+    (navigator.maxTouchPoints > 0)
+  );
+  let touchEnabled = isTouchDevice;
+  const dpadState = { left: false, right: false, down: false };
+  const fireTouchIds = new Set();
+  const jumpTouchIds = new Set();
+  let canvasAimTouchId = null;
+
+  function touchControlsVisible() {
+    return mode === 'playing' && touchEnabled;
+  }
+
+  function syncTouchControlsVisibility() {
+    if (!touchControlsEl) return;
+    const show = touchControlsVisible();
+    touchControlsEl.classList.toggle('hidden', !show);
+    if (touchToggleBtn) {
+      touchToggleBtn.classList.toggle('hidden', !isTouchDevice);
+      touchToggleBtn.style.opacity = touchEnabled ? '1' : '0.45';
+    }
+    if (!show) clearTouchInputs();
+  }
+
+  function clearTouchInputs() {
+    dpadState.left = false;
+    dpadState.right = false;
+    dpadState.down = false;
+    keys['ArrowLeft'] = false;
+    keys['ArrowRight'] = false;
+    keys['ArrowDown'] = false;
+    keys['Space'] = false;
+    fireTouchIds.clear();
+    jumpTouchIds.clear();
+    canvasAimTouchId = null;
+    if (mouse.left) {
+      mouse.left = false;
+    }
+    if (touchDpadEl) {
+      touchDpadEl.querySelectorAll('.dpad-btn').forEach(b => b.classList.remove('pressed'));
+    }
+    [touchSlideBtn, touchJumpBtn, touchFireBtn, touchSpecialBtn, touchOverrideBtn, touchWeaponBtn].forEach(b => {
+      if (b) b.classList.remove('pressed');
+    });
+  }
+
+  function clearAllInputs() {
+    for (const k in keys) keys[k] = false;
+    clearTouchInputs();
+    AudioSys.sfx.chargeStop();
+  }
+
+  function syncTouchActionState() {
+    if (!touchControlsEl || !player || !touchControlsVisible()) return;
+    if (touchOverrideBtn) {
+      const ready = !player.overrideActive && player.overrideGauge >= 30;
+      touchOverrideBtn.classList.toggle('ready', ready);
+      touchOverrideBtn.classList.toggle('active', player.overrideActive);
+    }
+    if (touchWeaponBtn) {
+      touchWeaponBtn.classList.toggle('hidden', !unlockedAstro);
+      if (touchWeaponLabel) {
+        touchWeaponLabel.textContent = player.weaponIdx === 1 ? 'COMET' : 'KATANA';
+      }
+    }
+    if (touchSpecialBtn) {
+      const isAstro = player.weaponIdx === 1 && unlockedAstro;
+      touchSpecialBtn.classList.toggle('astro', isAstro);
+      if (touchSpecialIcon) touchSpecialIcon.textContent = isAstro ? '☄' : '⚔';
+      if (touchSpecialLabel) touchSpecialLabel.textContent = isAstro ? 'COMET' : 'SLASH';
+    }
+  }
+
   function init() {
     const assets = window.GAME_ASSETS || {};
     if (titleGundamImg && assets.hero) {
@@ -78,6 +168,7 @@ const Game = (() => {
     Renderer.initAssets(assets);
     seedFireworks(6);
     bindEvents();
+    syncTouchControlsVisibility();
     requestAnimationFrame(loop);
   }
 
@@ -344,6 +435,8 @@ const Game = (() => {
     gameoverScreen.classList.add('hidden');
     hudButtons.classList.remove('hidden');
     mode = 'playing';
+    clearAllInputs();
+    syncTouchControlsVisibility();
     resetStage(true);
   }
 
@@ -353,22 +446,26 @@ const Game = (() => {
     pauseScreen.classList.add('hidden');
     mode = 'playing';
     retries++;
+    clearAllInputs();
+    syncTouchControlsVisibility();
     resetStage(false);
   }
 
   function togglePause() {
     if (mode === 'playing') {
       mode = 'paused';
-      AudioSys.sfx.chargeStop();
+      clearAllInputs();
       pauseScreen.classList.remove('hidden');
+      syncTouchControlsVisibility();
     } else if (mode === 'paused') {
       mode = 'playing';
       pauseScreen.classList.add('hidden');
+      syncTouchControlsVisibility();
     }
   }
 
   function returnToTitle() {
-    AudioSys.sfx.chargeStop();
+    clearAllInputs();
     AudioSys.stopMusic();
     mode = 'title';
     titleScreen.classList.remove('hidden');
@@ -376,6 +473,7 @@ const Game = (() => {
     clearScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
     hudButtons.classList.add('hidden');
+    syncTouchControlsVisibility();
   }
 
   function selectChip(id) {
@@ -403,6 +501,17 @@ const Game = (() => {
     document.getElementById('clear-replay-btn').addEventListener('click', startGame);
     document.getElementById('clear-title-btn').addEventListener('click', returnToTitle);
 
+    if (touchToggleBtn) {
+      touchToggleBtn.addEventListener('click', () => {
+        touchEnabled = !touchEnabled;
+        syncTouchControlsVisibility();
+      });
+    }
+    if (rotateDismissBtn && rotateHintEl) {
+      rotateDismissBtn.addEventListener('click', () => {
+        rotateHintEl.classList.add('hidden');
+      });
+    }
     muteBtn.addEventListener('click', () => {
       const m = AudioSys.toggleMute();
       muteBtn.textContent = m ? '🔇' : '🔊';
@@ -520,11 +629,229 @@ const Game = (() => {
       switchWeapon(player.weaponIdx === 0 ? 1 : 0);
     }, { passive: false });
 
-    window.addEventListener('blur', () => {
-      for (const k in keys) keys[k] = false;
-      mouse.left = false;
-      AudioSys.sfx.chargeStop();
+    window.addEventListener('blur', clearAllInputs);
+    window.addEventListener('pagehide', clearAllInputs);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearAllInputs();
     });
+
+    // Prevent iOS Safari pinch-zoom gesture
+    document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('touchstart', () => { AudioSys.ensure(); }, { passive: true });
+
+    // Multi-touch D-Pad (supports smooth thumb sliding across Left / Right / Down)
+    if (touchDpadEl) {
+      const dpadLeftBtn = touchDpadEl.querySelector('.dpad-left');
+      const dpadRightBtn = touchDpadEl.querySelector('.dpad-right');
+      const dpadDownBtn = touchDpadEl.querySelector('.dpad-down');
+
+      const applyDpadTouches = (touchList) => {
+        let l = false, r = false, d = false;
+        const pad = 12;
+        const lRect = dpadLeftBtn.getBoundingClientRect();
+        const rRect = dpadRightBtn.getBoundingClientRect();
+        const dRect = dpadDownBtn.getBoundingClientRect();
+        const dpadRect = touchDpadEl.getBoundingClientRect();
+
+        for (let i = 0; i < touchList.length; i++) {
+          const t = touchList[i];
+          const x = t.clientX, y = t.clientY;
+          if (x < dpadRect.left - 34 || x > dpadRect.right + 34 || y < dpadRect.top - 34 || y > dpadRect.bottom + 34) {
+            continue;
+          }
+          const inLeft = x >= lRect.left - pad && x <= lRect.right + pad && y >= lRect.top - pad && y <= lRect.bottom + pad;
+          const inRight = x >= rRect.left - pad && x <= rRect.right + pad && y >= rRect.top - pad && y <= rRect.bottom + pad;
+          const inDown = x >= dRect.left - pad && x <= dRect.right + pad && y >= dRect.top - pad && y <= dRect.bottom + pad;
+          if (inLeft) l = true;
+          if (inRight) r = true;
+          if (inDown) d = true;
+          // Allow sliding across center gap cleanly
+          if (!inLeft && !inRight && !inDown && y <= dRect.top + 8) {
+            if (x < dpadRect.left + dpadRect.width * 0.5) l = true;
+            else r = true;
+          }
+        }
+
+        dpadState.left = l;
+        dpadState.right = r;
+        dpadState.down = d;
+        keys['ArrowLeft'] = l;
+        keys['ArrowRight'] = r;
+        keys['ArrowDown'] = d;
+        dpadLeftBtn.classList.toggle('pressed', l);
+        dpadRightBtn.classList.toggle('pressed', r);
+        dpadDownBtn.classList.toggle('pressed', d);
+        if ((l || r) && canvasAimTouchId === null) {
+          mouse.moved = false;
+        }
+      };
+
+      const onDpadTouch = (e) => {
+        if (mode !== 'playing') return;
+        e.preventDefault();
+        AudioSys.ensure();
+        applyDpadTouches(e.touches);
+      };
+      touchDpadEl.addEventListener('touchstart', onDpadTouch, { passive: false });
+      touchDpadEl.addEventListener('touchmove', onDpadTouch, { passive: false });
+      touchDpadEl.addEventListener('touchend', onDpadTouch, { passive: false });
+      touchDpadEl.addEventListener('touchcancel', onDpadTouch, { passive: false });
+    }
+
+    // Slide button
+    if (touchSlideBtn) {
+      touchSlideBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (mode !== 'playing') return;
+        AudioSys.ensure();
+        touchSlideBtn.classList.add('pressed');
+        trySlide();
+      }, { passive: false });
+      const endSlide = (e) => { e.preventDefault(); touchSlideBtn.classList.remove('pressed'); };
+      touchSlideBtn.addEventListener('touchend', endSlide, { passive: false });
+      touchSlideBtn.addEventListener('touchcancel', endSlide, { passive: false });
+    }
+
+    // Jump / Hold-to-Hover button
+    if (touchJumpBtn) {
+      touchJumpBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (mode !== 'playing') return;
+        AudioSys.ensure();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          jumpTouchIds.add(e.changedTouches[i].identifier);
+        }
+        touchJumpBtn.classList.add('pressed');
+        keys['Space'] = true;
+        jumpBuffer = 0.13;
+      }, { passive: false });
+      const endJump = (e) => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          jumpTouchIds.delete(e.changedTouches[i].identifier);
+        }
+        if (jumpTouchIds.size === 0) {
+          touchJumpBtn.classList.remove('pressed');
+          keys['Space'] = false;
+        }
+      };
+      touchJumpBtn.addEventListener('touchend', endJump, { passive: false });
+      touchJumpBtn.addEventListener('touchcancel', endJump, { passive: false });
+    }
+
+    // Fire / Hold-to-Charge button
+    if (touchFireBtn) {
+      touchFireBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (mode !== 'playing') return;
+        AudioSys.ensure();
+        const wasEmpty = fireTouchIds.size === 0;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          fireTouchIds.add(e.changedTouches[i].identifier);
+        }
+        touchFireBtn.classList.add('pressed');
+        if (wasEmpty && !mouse.left) {
+          mouse.left = true;
+          onLeftDown();
+        }
+      }, { passive: false });
+      const endFire = (e) => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          fireTouchIds.delete(e.changedTouches[i].identifier);
+        }
+        if (fireTouchIds.size === 0) {
+          touchFireBtn.classList.remove('pressed');
+          if (mouse.left) {
+            mouse.left = false;
+            if (mode === 'playing') onLeftUp();
+          }
+        }
+      };
+      touchFireBtn.addEventListener('touchend', endFire, { passive: false });
+      touchFireBtn.addEventListener('touchcancel', endFire, { passive: false });
+    }
+
+    // Special (Katana Wave / Zaku Comet)
+    if (touchSpecialBtn) {
+      touchSpecialBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (mode !== 'playing') return;
+        AudioSys.ensure();
+        touchSpecialBtn.classList.add('pressed');
+        triggerSpecial();
+      }, { passive: false });
+      const endSpec = (e) => { e.preventDefault(); touchSpecialBtn.classList.remove('pressed'); };
+      touchSpecialBtn.addEventListener('touchend', endSpec, { passive: false });
+      touchSpecialBtn.addEventListener('touchcancel', endSpec, { passive: false });
+    }
+
+    // Override mode button
+    if (touchOverrideBtn) {
+      touchOverrideBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (mode !== 'playing') return;
+        AudioSys.ensure();
+        touchOverrideBtn.classList.add('pressed');
+        tryActivateOverride();
+      }, { passive: false });
+      const endOv = (e) => { e.preventDefault(); touchOverrideBtn.classList.remove('pressed'); };
+      touchOverrideBtn.addEventListener('touchend', endOv, { passive: false });
+      touchOverrideBtn.addEventListener('touchcancel', endOv, { passive: false });
+    }
+
+    // Special weapon toggle button
+    if (touchWeaponBtn) {
+      touchWeaponBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (mode !== 'playing' || !unlockedAstro) return;
+        AudioSys.ensure();
+        touchWeaponBtn.classList.add('pressed');
+        switchWeapon(player.weaponIdx === 0 ? 1 : 0);
+      }, { passive: false });
+      const endWpn = (e) => { e.preventDefault(); touchWeaponBtn.classList.remove('pressed'); };
+      touchWeaponBtn.addEventListener('touchend', endWpn, { passive: false });
+      touchWeaponBtn.addEventListener('touchcancel', endWpn, { passive: false });
+    }
+
+    // Direct canvas touch-aiming (drag anywhere on the arena to aim gun/katana in 360°)
+    const updateCanvasTouchAim = (t) => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = ((t.clientX - rect.left) / rect.width) * GAME_W;
+      mouse.y = ((t.clientY - rect.top) / rect.height) * GAME_H;
+      mouse.moved = true;
+      faceMouseSide();
+    };
+    canvas.addEventListener('touchstart', (e) => {
+      if (mode !== 'playing') return;
+      e.preventDefault();
+      AudioSys.ensure();
+      if (canvasAimTouchId === null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        canvasAimTouchId = t.identifier;
+        updateCanvasTouchAim(t);
+      }
+    }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => {
+      if (mode !== 'playing' || canvasAimTouchId === null) return;
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === canvasAimTouchId) {
+          updateCanvasTouchAim(e.changedTouches[i]);
+          break;
+        }
+      }
+    }, { passive: false });
+    const endCanvasAim = (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === canvasAimTouchId) {
+          canvasAimTouchId = null;
+          break;
+        }
+      }
+    };
+    canvas.addEventListener('touchend', endCanvasAim, { passive: true });
+    canvas.addEventListener('touchcancel', endCanvasAim, { passive: true });
   }
 
   function faceMouseSide() {
@@ -1093,6 +1420,8 @@ const Game = (() => {
       updatePopups(dt);
       if (deathSeqTimer <= 0) {
         mode = 'gameover';
+        clearAllInputs();
+        syncTouchControlsVisibility();
         document.getElementById('go-area').textContent = stage.areas[currentAreaId - 1].name;
         document.getElementById('go-score').textContent = Math.round(score).toLocaleString();
         gameoverScreen.classList.remove('hidden');
@@ -2802,6 +3131,8 @@ const Game = (() => {
 
   function showClearScreen() {
     mode = 'clear';
+    clearAllInputs();
+    syncTouchControlsVisibility();
     const rank = computeRank();
     document.getElementById('clear-rank').textContent = rank;
     document.getElementById('clear-time').textContent = formatTime(runTime);
@@ -3387,18 +3718,21 @@ const Game = (() => {
       ctx.restore();
     }
 
-    // Bottom compact control hint pill
-    ctx.save();
-    ctx.globalAlpha = 0.72;
-    ctx.fillStyle = 'rgba(8, 18, 34, 0.76)';
-    ctx.beginPath();
-    ctx.roundRect(14, GAME_H - 34, 695, 24, 5);
-    ctx.fill();
-    ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#d8e8fa';
-    ctx.fillText('WASD Move/Jump  ·  SPACE Hold Hover  ·  SHIFT Slide  ·  LMB Shoot/Charge  ·  RMB Special  ·  E Override  ·  P Pause', 24, GAME_H - 18);
-    ctx.restore();
+    // Bottom compact control hint pill (hidden when virtual touch controls are active)
+    if (!touchControlsVisible()) {
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = 'rgba(8, 18, 34, 0.76)';
+      ctx.beginPath();
+      ctx.roundRect(14, GAME_H - 34, 695, 24, 5);
+      ctx.fill();
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#d8e8fa';
+      ctx.fillText('WASD Move/Jump  ·  SPACE Hold Hover  ·  SHIFT Slide  ·  LMB Shoot/Charge  ·  RMB Special  ·  E Override  ·  P Pause', 24, GAME_H - 18);
+      ctx.restore();
+    }
+    syncTouchActionState();
 
     ctx.restore();
   }

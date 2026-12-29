@@ -41,7 +41,12 @@ html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dual Override" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0d1624" />
   <title>Gundam: Dual Override — 2D Action Side-Scroller</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2310203a'/%3E%3Cpath d='M32 34 L8 14 L18 28 L32 42 L46 28 L56 14 Z' fill='%23ffd166' stroke='%23e63946' stroke-width='2'/%3E%3Crect x='26' y='16' width='12' height='12' rx='2' fill='%23e63946'/%3E%3C/svg%3E" />
   <meta name="description" content="A fast-paced 2D Gundam action side-scroller inspired by Mega Man: Dual Override with Charge Shot, Katana Wave deflect, Override mode, Custom Chips, and twin boss battles." />
@@ -56,6 +61,7 @@ html = f"""<!DOCTYPE html>
 
       <!-- Quick HUD Icon Buttons -->
       <div id="hud-buttons" class="hidden">
+        <button id="touch-toggle-btn" class="hud-icon-btn hidden" title="Toggle Touch Controls" aria-label="Toggle touch controls">🎮</button>
         <button id="mute-btn" class="hud-icon-btn" title="Mute / Unmute (M)" aria-label="Mute audio">🔊</button>
         <button id="restart-btn" class="hud-icon-btn" title="Restart Stage (R)" aria-label="Restart stage">↻</button>
         <button id="pause-btn" class="hud-icon-btn" title="Pause (P / Esc)" aria-label="Pause game">⏸</button>
@@ -170,6 +176,52 @@ html = f"""<!DOCTYPE html>
           </div>
         </div>
       </section>
+    </div>
+
+    <!-- Multi-touch Virtual Controls for iPad & iPhone -->
+    <div id="touch-controls" class="hidden" aria-label="Touch Controls">
+      <div class="touch-left">
+        <div id="touch-dpad" class="touch-dpad" aria-label="Directional Pad">
+          <button type="button" class="touch-btn dpad-btn dpad-left" data-dir="left" aria-label="Move Left">◀</button>
+          <button type="button" class="touch-btn dpad-btn dpad-right" data-dir="right" aria-label="Move Right">▶</button>
+          <button type="button" class="touch-btn dpad-btn dpad-down" data-dir="down" aria-label="Crouch or Drop">▼</button>
+          <div class="dpad-hub"></div>
+        </div>
+        <button type="button" id="touch-slide" class="touch-btn touch-pill touch-slide" aria-label="Thruster Slide">
+          <span>SLIDE</span>
+        </button>
+      </div>
+
+      <div class="touch-right">
+        <div class="touch-aux-row">
+          <button type="button" id="touch-weapon" class="touch-btn touch-chip hidden" aria-label="Switch Special Weapon">
+            <span id="touch-weapon-label">KATANA</span>
+          </button>
+          <button type="button" id="touch-override" class="touch-btn touch-chip touch-override" aria-label="Activate Override Mode">
+            <span>OVERRIDE</span>
+          </button>
+        </div>
+        <div class="touch-action-pad">
+          <button type="button" id="touch-special" class="touch-btn touch-circle touch-special" aria-label="Special Attack">
+            <span id="touch-special-icon">⚔</span>
+            <small id="touch-special-label">SLASH</small>
+          </button>
+          <button type="button" id="touch-fire" class="touch-btn touch-circle touch-fire" aria-label="Shoot or Hold to Charge">
+            <span>◎</span>
+            <small>FIRE</small>
+          </button>
+          <button type="button" id="touch-jump" class="touch-btn touch-circle touch-jump" aria-label="Jump or Hold to Hover">
+            <span>▲</span>
+            <small>JUMP</small>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle portrait rotate prompt for phones -->
+    <div id="rotate-hint" class="hidden" role="status">
+      <span>↻ Rotate to landscape for best controls</span>
+      <button type="button" id="rotate-dismiss-btn" aria-label="Dismiss rotate hint">✕</button>
     </div>
   </div>
 
