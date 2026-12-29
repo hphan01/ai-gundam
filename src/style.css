@@ -553,7 +553,7 @@ html, body {
   display: none;
 }
 
-/* ===== Multi-Touch Virtual Controls (iPad & iPhone) ===== */
+/* ===== Multi-Touch Virtual Controls (Compact Ergonomic iPad/iPhone Layout) ===== */
 #touch-controls {
   position: fixed;
   inset: 0;
@@ -565,7 +565,7 @@ html, body {
   padding:
     env(safe-area-inset-top)
     max(14px, env(safe-area-inset-right))
-    max(14px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-bottom))
     max(14px, env(safe-area-inset-left));
   touch-action: none;
 }
@@ -579,10 +579,15 @@ html, body {
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
+/* Snug Left Thumb Cluster: SLIDE tucked above inner-right, tight ◀ ▼ ▶ arc below */
 .touch-left {
+  position: relative;
+  width: 146px;
+  height: 112px;
+  justify-content: flex-end;
   align-items: flex-start;
 }
 
@@ -594,63 +599,66 @@ html, body {
   pointer-events: auto;
   appearance: none;
   -webkit-appearance: none;
-  border: 2px solid rgba(232, 206, 138, 0.48);
-  background: radial-gradient(circle at 35% 28%, rgba(28, 48, 78, 0.68), rgba(9, 18, 34, 0.72));
-  color: rgba(244, 248, 255, 0.92);
+  border: 1.5px solid rgba(232, 206, 138, 0.44);
+  background: radial-gradient(circle at 35% 28%, rgba(22, 40, 68, 0.56), rgba(8, 16, 30, 0.62));
+  color: rgba(244, 248, 255, 0.9);
   font-family: "Segoe UI", system-ui, sans-serif;
   font-weight: 900;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  opacity: 0.84;
   touch-action: none;
-  transition: transform 0.06s ease, background 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease;
+  transition: transform 0.06s ease, opacity 0.08s ease, background 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease;
 }
 
 .touch-btn.pressed {
+  opacity: 1;
   transform: scale(0.92);
   border-color: #ffd166;
-  background: radial-gradient(circle at 35% 28%, rgba(56, 189, 248, 0.56), rgba(14, 34, 62, 0.86));
-  box-shadow: 0 0 16px rgba(255, 209, 102, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  background: radial-gradient(circle at 35% 28%, rgba(56, 189, 248, 0.62), rgba(14, 34, 62, 0.88));
+  box-shadow: 0 0 16px rgba(255, 209, 102, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
-/* Left D-Pad Cluster */
+/* Compact Horizontal-Arc D-Pad */
 .touch-dpad {
   position: relative;
-  width: clamp(138px, 19vw, 178px);
-  height: clamp(96px, 13vw, 126px);
+  width: 146px;
+  height: 76px;
   pointer-events: none;
 }
 
 .dpad-btn {
   position: absolute;
-  width: clamp(50px, 7vw, 64px);
-  height: clamp(50px, 7vw, 64px);
-  border-radius: 14px;
-  font-size: clamp(18px, 2.4vw, 24px);
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  font-size: 18px;
   line-height: 1;
 }
 
 .dpad-left {
   left: 0;
-  top: 0;
+  bottom: 14px;
 }
 
 .dpad-right {
   right: 0;
-  top: 0;
+  bottom: 14px;
 }
 
 .dpad-down {
   left: 50%;
   bottom: 0;
   transform: translateX(-50%);
-  width: clamp(46px, 6.4vw, 58px);
-  height: clamp(42px, 5.8vw, 52px);
-  font-size: clamp(14px, 1.9vw, 18px);
+  width: 42px;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 13px;
 }
 
 .dpad-down.pressed {
@@ -658,47 +666,42 @@ html, body {
 }
 
 .dpad-hub {
-  position: absolute;
-  left: 50%;
-  top: 25px;
-  transform: translateX(-50%);
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: rgba(255, 209, 102, 0.25);
-  border: 1px solid rgba(255, 209, 102, 0.35);
+  display: none;
 }
 
+/* SLIDE nestled tightly above-right of D-Pad for easy left-thumb roll */
 .touch-pill {
-  padding: 0 20px;
-  height: clamp(36px, 5vw, 44px);
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 14px;
+  height: 30px;
   border-radius: 999px;
-  font-size: clamp(11px, 1.3vw, 13px);
-  letter-spacing: 0.14em;
-  border-color: rgba(56, 232, 200, 0.56);
-  background: linear-gradient(180deg, rgba(16, 62, 72, 0.68), rgba(8, 28, 38, 0.78));
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  border-color: rgba(56, 232, 200, 0.52);
+  background: linear-gradient(180deg, rgba(16, 62, 72, 0.58), rgba(8, 28, 38, 0.68));
   color: #b7fff0;
-  margin-left: 8px;
 }
 
 .touch-pill.pressed {
   border-color: #5eead4;
-  background: linear-gradient(180deg, rgba(43, 224, 166, 0.72), rgba(14, 78, 68, 0.88));
+  background: linear-gradient(180deg, rgba(43, 224, 166, 0.78), rgba(14, 78, 68, 0.9));
 }
 
-/* Right Action Cluster */
+/* Right Action Cluster: Compact handheld arc */
 .touch-aux-row {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   pointer-events: none;
 }
 
 .touch-chip {
-  height: clamp(34px, 4.6vw, 42px);
-  padding: 0 14px;
+  height: 29px;
+  padding: 0 12px;
   border-radius: 999px;
-  font-size: clamp(10px, 1.15vw, 12px);
-  letter-spacing: 0.12em;
+  font-size: 9.5px;
+  letter-spacing: 0.11em;
   white-space: nowrap;
 }
 
@@ -707,16 +710,16 @@ html, body {
 }
 
 .touch-override {
-  border-color: rgba(245, 185, 66, 0.55);
-  background: linear-gradient(180deg, rgba(96, 52, 12, 0.62), rgba(44, 20, 8, 0.74));
+  border-color: rgba(245, 185, 66, 0.48);
+  background: linear-gradient(180deg, rgba(96, 52, 12, 0.54), rgba(44, 20, 8, 0.66));
   color: #ffe3a1;
-  opacity: 0.52;
+  opacity: 0.48;
 }
 
 .touch-override.ready {
-  opacity: 1;
+  opacity: 0.95;
   border-color: #ffd166;
-  background: linear-gradient(180deg, rgba(220, 120, 20, 0.78), rgba(145, 42, 24, 0.82));
+  background: linear-gradient(180deg, rgba(220, 120, 20, 0.76), rgba(145, 42, 24, 0.8));
   color: #fff6db;
   animation: overridePulse 1.4s ease-in-out infinite;
 }
@@ -729,14 +732,14 @@ html, body {
 }
 
 @keyframes overridePulse {
-  0%, 100% { box-shadow: 0 0 10px rgba(255, 209, 102, 0.35); }
-  50% { box-shadow: 0 0 22px rgba(255, 180, 50, 0.85); }
+  0%, 100% { box-shadow: 0 0 8px rgba(255, 209, 102, 0.35); }
+  50% { box-shadow: 0 0 18px rgba(255, 180, 50, 0.82); }
 }
 
 .touch-action-pad {
   position: relative;
-  width: clamp(166px, 23vw, 218px);
-  height: clamp(118px, 16vw, 152px);
+  width: 170px;
+  height: 102px;
   pointer-events: none;
 }
 
@@ -747,63 +750,119 @@ html, body {
 }
 
 .touch-circle span {
-  font-size: clamp(18px, 2.5vw, 24px);
+  font-size: 18px;
 }
 
 .touch-circle small {
-  margin-top: 2px;
-  font-size: clamp(8.5px, 1.05vw, 10px);
-  letter-spacing: 0.1em;
+  margin-top: 1px;
+  font-size: 8px;
+  letter-spacing: 0.09em;
   opacity: 0.9;
 }
 
+/* Primary Fire/Charge: outer-right thumb rest */
 .touch-fire {
-  width: clamp(66px, 9.2vw, 84px);
-  height: clamp(66px, 9.2vw, 84px);
+  width: 62px;
+  height: 62px;
   right: 0;
-  top: 0;
+  top: 6px;
   border-color: rgba(255, 209, 102, 0.72);
-  background: radial-gradient(circle at 35% 30%, rgba(217, 63, 76, 0.72), rgba(110, 22, 34, 0.8));
+  background: radial-gradient(circle at 35% 30%, rgba(217, 63, 76, 0.64), rgba(110, 22, 34, 0.72));
+}
+
+.touch-fire span {
+  font-size: 21px;
 }
 
 .touch-fire.pressed {
   border-color: #ffe588;
-  background: radial-gradient(circle at 35% 30%, rgba(255, 196, 61, 0.88), rgba(220, 38, 38, 0.92));
-  box-shadow: 0 0 22px rgba(255, 196, 61, 0.78);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 196, 61, 0.9), rgba(220, 38, 38, 0.92));
+  box-shadow: 0 0 20px rgba(255, 196, 61, 0.78);
 }
 
+/* Jump/Hover: lower-inner thumb roll (easy Fire + Jump combo!) */
 .touch-jump {
-  width: clamp(60px, 8.4vw, 76px);
-  height: clamp(60px, 8.4vw, 76px);
-  right: clamp(72px, 10vw, 94px);
+  width: 56px;
+  height: 56px;
+  right: 64px;
   bottom: 0;
-  border-color: rgba(56, 232, 200, 0.72);
-  background: radial-gradient(circle at 35% 30%, rgba(16, 138, 128, 0.72), rgba(10, 48, 58, 0.82));
+  border-color: rgba(56, 232, 200, 0.68);
+  background: radial-gradient(circle at 35% 30%, rgba(16, 138, 128, 0.64), rgba(10, 48, 58, 0.74));
 }
 
 .touch-jump.pressed {
   border-color: #5eead4;
-  background: radial-gradient(circle at 35% 30%, rgba(45, 212, 191, 0.9), rgba(14, 116, 144, 0.92));
-  box-shadow: 0 0 20px rgba(94, 234, 212, 0.72);
+  background: radial-gradient(circle at 35% 30%, rgba(45, 212, 191, 0.92), rgba(14, 116, 144, 0.94));
+  box-shadow: 0 0 18px rgba(94, 234, 212, 0.74);
 }
 
+/* Katana / Comet Special: upper-inner arc */
 .touch-special {
-  width: clamp(50px, 7vw, 64px);
-  height: clamp(50px, 7vw, 64px);
+  width: 46px;
+  height: 46px;
   left: 0;
-  top: clamp(16px, 2.2vw, 22px);
-  border-color: rgba(147, 197, 253, 0.72);
-  background: radial-gradient(circle at 35% 30%, rgba(37, 99, 235, 0.68), rgba(18, 34, 78, 0.8));
+  top: 2px;
+  border-color: rgba(147, 197, 253, 0.68);
+  background: radial-gradient(circle at 35% 30%, rgba(37, 99, 235, 0.62), rgba(18, 34, 78, 0.74));
+}
+
+.touch-special span {
+  font-size: 16px;
 }
 
 .touch-special.astro {
-  border-color: rgba(255, 117, 143, 0.82);
-  background: radial-gradient(circle at 35% 30%, rgba(190, 24, 93, 0.72), rgba(66, 16, 48, 0.84));
+  border-color: rgba(255, 117, 143, 0.78);
+  background: radial-gradient(circle at 35% 30%, rgba(190, 24, 93, 0.68), rgba(66, 16, 48, 0.78));
 }
 
 .touch-special.pressed {
   border-color: #ffffff;
-  background: radial-gradient(circle at 35% 30%, rgba(96, 165, 250, 0.9), rgba(30, 64, 175, 0.95));
+  background: radial-gradient(circle at 35% 30%, rgba(96, 165, 250, 0.92), rgba(30, 64, 175, 0.95));
+}
+
+/* iPad Landscape ergonomic anchor — stays compact regardless of 10"–12.9" screen width */
+@media (orientation: landscape) and (min-width: 768px) and (pointer: coarse) {
+  #touch-controls {
+    padding:
+      env(safe-area-inset-top)
+      max(18px, env(safe-area-inset-right))
+      max(14px, env(safe-area-inset-bottom))
+      max(18px, env(safe-area-inset-left));
+  }
+  .touch-btn {
+    opacity: 0.78;
+  }
+  .touch-left {
+    width: 148px;
+    height: 112px;
+  }
+  .touch-dpad {
+    width: 148px;
+    height: 76px;
+  }
+  .touch-action-pad {
+    width: 172px;
+    height: 102px;
+  }
+}
+
+/* Compact phone landscape tuning */
+@media (orientation: landscape) and (max-height: 440px) and (pointer: coarse) {
+  #touch-controls {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+  .touch-left,
+  .touch-right {
+    transform: scale(0.9);
+  }
+  .touch-left {
+    transform-origin: bottom left;
+  }
+  .touch-right {
+    transform-origin: bottom right;
+  }
 }
 
 /* Portrait phone rotate banner */
@@ -846,12 +905,13 @@ html, body {
   }
 }
 
-/* Slightly more generous layout on iPad portrait */
+/* Comfortable lower margin on iPad portrait */
 @media (orientation: portrait) and (min-width: 721px) and (pointer: coarse) {
   #touch-controls {
-    padding-bottom: max(36px, env(safe-area-inset-bottom));
-    padding-left: max(24px, env(safe-area-inset-left));
-    padding-right: max(24px, env(safe-area-inset-right));
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
+    padding-left: max(22px, env(safe-area-inset-left));
+    padding-right: max(22px, env(safe-area-inset-right));
   }
 }
+
 

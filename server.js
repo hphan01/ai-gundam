@@ -29,5 +29,5 @@ app.use((req, res, next) => {
 });
 
 app.listen(PORT, HOST, () => {
-  console.log(`Gundam: Dual Override listening on http://${HOST}:${PORT}`);
+  console.log(`Gundam - DUSTIN OVERRIDE listening on http://${HOST}:${PORT}`);
 });

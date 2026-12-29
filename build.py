@@ -30,6 +30,9 @@ zw_sheet_b64 = b64('sheets/zaku_white_sheet.webp')
 acguy_sheet_b64 = b64('sheets/acguy_sheet.webp')
 zr_sheet_b64 = b64('sheets/zaku_red_sheet.webp')
 rx78_sheet_b64 = b64('sheets/rx78_sheet.webp')
+bg1_b64 = b64('bg_area1.webp')
+bg2_b64 = b64('bg_area2.webp')
+bg3_b64 = b64('bg_area3.webp')
 
 css = (src / 'style.css').read_text(encoding='utf-8')
 audio_js = (src / 'audio.js').read_text(encoding='utf-8')
@@ -44,12 +47,12 @@ html = f"""<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Dual Override" />
+  <meta name="apple-mobile-web-app-title" content="DUSTIN OVERRIDE" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0d1624" />
-  <title>Gundam: Dual Override — 2D Action Side-Scroller</title>
+  <title>Gundam - DUSTIN OVERRIDE</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2310203a'/%3E%3Cpath d='M32 34 L8 14 L18 28 L32 42 L46 28 L56 14 Z' fill='%23ffd166' stroke='%23e63946' stroke-width='2'/%3E%3Crect x='26' y='16' width='12' height='12' rx='2' fill='%23e63946'/%3E%3C/svg%3E" />
-  <meta name="description" content="A fast-paced 2D Gundam action side-scroller inspired by Mega Man: Dual Override with Charge Shot, Katana Wave deflect, Override mode, Custom Chips, and twin boss battles." />
+  <meta name="description" content="Gundam - DUSTIN OVERRIDE: A fast-paced 2D Gundam action side-scroller with Charge Shot, Katana Wave deflect, Override mode, Custom Chips, and a 3-stage evolving final boss." />
   <style>
 {css}
   </style>
@@ -73,7 +76,7 @@ html = f"""<!DOCTYPE html>
           <div class="title-kicker">Exhibition Sector · 3-Area Stage</div>
           <h1 class="game-title">
             Gundam
-            <span>Dual Override</span>
+            <span>DUSTIN OVERRIDE</span>
           </h1>
 
           <div class="chip-section-label">Select Custom Chip Loadout</div>
@@ -248,9 +251,9 @@ html = f"""<!DOCTYPE html>
       acguySheet: "data:image/webp;base64,{acguy_sheet_b64}",
       zakuRedSheet: "data:image/webp;base64,{zr_sheet_b64}",
       rx78Sheet: "data:image/webp;base64,{rx78_sheet_b64}",
-      bgArea1: "/assets/aistudio/image_7dc110f9.png",
-      bgArea2: "/assets/aistudio/image_e5673491.png",
-      bgArea3: "/assets/aistudio/image_5de8badf.png"
+      bgArea1: "data:image/webp;base64,{bg1_b64}",
+      bgArea2: "data:image/webp;base64,{bg2_b64}",
+      bgArea3: "data:image/webp;base64,{bg3_b64}"
     }};
   </script>
   <script>
