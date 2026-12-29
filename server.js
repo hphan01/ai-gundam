@@ -39,11 +39,15 @@ function sendIndexWithMeta(req, res) {
   }
   let html = fs.readFileSync(indexPath, 'utf8');
   html = html
+    .replaceAll('https://hphan01.github.io/ai-gundam/assets/share-thumbnail.jpg', `${origin}/assets/share-thumbnail.jpg`)
+    .replaceAll('https://hphan01.github.io/ai-gundam/assets/og-share.jpg', `${origin}/assets/share-thumbnail.jpg`)
+    .replaceAll('https://hphan01.github.io/ai-gundam/', `${origin}/`)
+    .replaceAll('https://hphan01.github.io/ai-gundam', origin)
     .replaceAll('content="/assets/share-thumbnail.jpg"', `content="${origin}/assets/share-thumbnail.jpg"`)
     .replaceAll('href="/assets/share-thumbnail.jpg"', `href="${origin}/assets/share-thumbnail.jpg"`)
     .replaceAll('"image": "/assets/share-thumbnail.jpg"', `"image": "${origin}/assets/share-thumbnail.jpg"`)
-    .replaceAll('content="/assets/og-share.jpg"', `content="${origin}/assets/og-share.jpg"`)
-    .replaceAll('"image": "/assets/og-share.jpg"', `"image": "${origin}/assets/og-share.jpg"`)
+    .replaceAll('content="/assets/og-share.jpg"', `content="${origin}/assets/share-thumbnail.jpg"`)
+    .replaceAll('"image": "/assets/og-share.jpg"', `"image": "${origin}/assets/share-thumbnail.jpg"`)
     .replace('<meta property="og:url" content="/" />', `<meta property="og:url" content="${origin}/" />`)
     .replace('<link rel="canonical" href="/" />', `<link rel="canonical" href="${origin}/" />`);
   res.type('html').send(html);

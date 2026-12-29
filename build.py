@@ -76,34 +76,35 @@ html = f"""<!DOCTYPE html>
   <meta name="description" content="Slash, dash, and trigger Dual Override in Gundam - DUSTIN OVERRIDE, a fast-paced 2D mecha side-scroller with Katana Wave deflect and a 3-stage boss." />
 
   <!-- Favicons & App Icons -->
-  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,{fav32_b64}" />
   <link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,{fav64_b64}" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
 
-  <!-- OpenGraph Social Share Card -->
+  <!-- OpenGraph Social Share Card (1200x630 High-Resolution Large Card) -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Gundam - DUSTIN OVERRIDE" />
   <meta property="og:title" content="Gundam - DUSTIN OVERRIDE" />
   <meta property="og:description" content="Slash, dash, and trigger Dual Override in Gundam - DUSTIN OVERRIDE, a fast-paced 2D mecha side-scroller with Katana Wave deflect and a 3-stage boss." />
-  <meta property="og:image" content="/assets/share-thumbnail.jpg" />
-  <meta property="og:image:url" content="/assets/share-thumbnail.jpg" />
-  <meta property="og:image:secure_url" content="/assets/share-thumbnail.jpg" />
+  <meta property="og:image" content="https://hphan01.github.io/ai-gundam/assets/share-thumbnail.jpg" />
+  <meta property="og:image:url" content="https://hphan01.github.io/ai-gundam/assets/share-thumbnail.jpg" />
+  <meta property="og:image:secure_url" content="https://hphan01.github.io/ai-gundam/assets/share-thumbnail.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Gundam - DUSTIN OVERRIDE key art featuring Samurai Gundam, Awakened Dual Override Gundam, Red Zaku Commander, and RX-78-2" />
-  <meta property="og:url" content="/" />
-  <link rel="canonical" href="/" />
-  <link rel="image_src" href="/assets/share-thumbnail.jpg" />
-  <meta itemprop="image" content="/assets/share-thumbnail.jpg" />
+  <meta property="og:url" content="https://hphan01.github.io/ai-gundam/" />
+  <link rel="canonical" href="https://hphan01.github.io/ai-gundam/" />
+  <link rel="image_src" href="https://hphan01.github.io/ai-gundam/assets/share-thumbnail.jpg" />
+  <meta itemprop="image" content="https://hphan01.github.io/ai-gundam/assets/share-thumbnail.jpg" />
 
   <!-- Twitter / X Large Image Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Gundam - DUSTIN OVERRIDE" />
   <meta name="twitter:description" content="Slash, dash, and trigger Dual Override in Gundam - DUSTIN OVERRIDE, a fast-paced 2D mecha side-scroller with Katana Wave deflect and a 3-stage boss." />
-  <meta name="twitter:image" content="/assets/share-thumbnail.jpg" />
+  <meta name="twitter:image" content="https://hphan01.github.io/ai-gundam/assets/share-thumbnail.jpg" />
+  <meta name="twitter:image:src" content="https://hphan01.github.io/ai-gundam/assets/share-thumbnail.jpg" />
   <meta name="twitter:image:alt" content="Gundam - DUSTIN OVERRIDE key art featuring Samurai Gundam, Awakened Dual Override Gundam, Red Zaku Commander, and RX-78-2" />
 
   <!-- Structured Data -->
@@ -116,7 +117,7 @@ html = f"""<!DOCTYPE html>
     "genre": ["Action", "Side-Scroller", "Platformer"],
     "gamePlatform": ["Web Browser", "Mobile Browser"],
     "operatingSystem": "All",
-    "image": "/assets/share-thumbnail.jpg",
+    "image": "https://hphan01.github.io/ai-gundam/assets/share-thumbnail.jpg",
     "offers": {{
       "@type": "Offer",
       "price": "0",
@@ -129,6 +130,8 @@ html = f"""<!DOCTYPE html>
   </style>
 </head>
 <body>
+  <!-- Fallback scraper image for bots requiring body img -->
+  <img src="https://hphan01.github.io/ai-gundam/assets/share-thumbnail.jpg" alt="Gundam - DUSTIN OVERRIDE promotional card" style="display:none;position:absolute;left:-9999px;width:1px;height:1px;" />
   <div id="game-shell">
     <div id="game-frame">
       <canvas id="game-canvas" width="1280" height="720"></canvas>
