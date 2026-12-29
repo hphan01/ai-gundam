@@ -75,11 +75,14 @@ html = f"""<!DOCTYPE html>
   <title>Gundam - DUSTIN OVERRIDE</title>
   <meta name="description" content="Slash, dash, and trigger Dual Override in Gundam - DUSTIN OVERRIDE, a fast-paced 2D mecha side-scroller with Katana Wave deflect and a 3-stage boss." />
 
-  <!-- Favicons & App Icons -->
-  <link rel="icon" href="assets/favicon.ico" sizes="any" />
-  <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,{fav32_b64}" />
-  <link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,{fav64_b64}" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <!-- Favicons & Touch Icons for iOS / Safari / Android -->
+  <link rel="icon" type="image/x-icon" href="https://hphan01.github.io/ai-gundam/assets/favicon.ico" />
+  <link rel="shortcut icon" href="https://hphan01.github.io/ai-gundam/assets/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="192x192" href="https://hphan01.github.io/ai-gundam/assets/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="https://hphan01.github.io/ai-gundam/assets/favicon-64x64.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="https://hphan01.github.io/ai-gundam/assets/favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="https://hphan01.github.io/ai-gundam/assets/apple-touch-icon.png" />
+  <link rel="apple-touch-icon-precomposed" sizes="180x180" href="https://hphan01.github.io/ai-gundam/assets/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
 
   <!-- OpenGraph Social Share Card (1200x630 High-Resolution Large Card) -->
