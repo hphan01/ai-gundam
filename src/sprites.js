@@ -2025,7 +2025,8 @@ const Renderer = (() => {
 
   function getPlayerFrame(p, time) {
     if (p.slashTimer > 0) {
-      const prog = Math.max(0, Math.min(0.999, (0.2 - p.slashTimer) / 0.2));
+      const dur = p.slashMax || 0.24;
+      const prog = Math.max(0, Math.min(0.999, (dur - p.slashTimer) / dur));
       return 17 + Math.floor(prog * 4);
     }
     if (p.sliding) {
@@ -2043,6 +2044,282 @@ const Renderer = (() => {
       return 4 + (Math.floor(p.animTime * 14) % 6);
     }
     return Math.floor(time * 6) % 4;
+  }
+
+  function buildCrescentPath(ctx, aStart, aEnd, outerR, maxThick, innerBias, rTaperStart, rTaperEnd, segs) {
+    // Variable-thickness sickle crescent: razor-thin trailing tip -> huge fat belly -> clean hilt tip
+    const n = segs || 24;
+    const outerPts = [];
+    const innerPts = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n;
+      const a = aStart + (aEnd - aStart) * u;
+      // Outer edge curves smoothly from slightly tucked back-tip out to bold belly then hugs down near hilt
+      const rShape = rTaperStart * Math.pow(1 - u, 1.8) + rTaperEnd * Math.pow(u, 2.2);
+      const rOut = outerR * (1 - rShape);
+      // Forward-shifted sine belly so max width sits on the leading slash face (~u=0.62)
+      const thickShape = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 1.28))), 0.72);
+      const thick = maxThick * thickShape;
+      const rIn = Math.max(0, rOut - thick);
+      const ox = Math.cos(a) * (rOut + innerBias * thick);
+      const oy = Math.sin(a) * (rOut + innerBias * thick);
+      const ix = Math.cos(a) * (rIn + innerBias * thick);
+      const iy = Math.sin(a) * (rIn + innerBias * thick);
+      outerPts.push([ox, oy]);
+      innerPts.push([ix, iy]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(outerPts[0][0], outerPts[0][1]);
+    for (let i = 1; i <= n; i++) ctx.lineTo(outerPts[i][0], outerPts[i][1]);
+    for (let i = n; i >= 0; i--) ctx.lineTo(innerPts[i][0], innerPts[i][1]);
+    ctx.closePath();
+  }
+
+  function drawSaberCrescentArc(ctx, opts) {
+    const {
+      prog,
+      outerR = 96,
+      maxThick = 56,
+      edgeColor = '#00e676',
+      midColor = '#28ff99',
+      coreColor = '#ffffff',
+      echoColor = 'rgba(84, 58, 255, 0.58)',
+      flipY = 1,
+      time = 0
+    } = opts;
+
+    const p = Math.max(0, Math.min(1, prog));
+    // 3-phase animation: fast whip-in -> full billowing hold -> trailing tip peels forward & dissolves
+    let aStart = -2.18;
+    let aEnd = 1.92;
+    let thickScale = 1;
+    let alpha = 1;
+    let rotShift = 0;
+
+    if (p < 0.24) {
+      const e = 1 - Math.pow(1 - p / 0.24, 3);
+      aStart = -2.28;
+      aEnd = -1.2 + e * 3.12;
+      thickScale = 0.68 + 0.38 * e;
+      rotShift = -0.18 * (1 - e);
+      alpha = 0.72 + 0.28 * e;
+    } else if (p < 0.56) {
+      const m = (p - 0.24) / 0.32;
+      aStart = -2.22 + m * 0.28;
+      aEnd = 1.92 + m * 0.14;
+      thickScale = 1.06 + Math.sin(m * Math.PI) * 0.08 + Math.sin(time * 80) * 0.03;
+      rotShift = m * 0.12;
+      alpha = 1;
+    } else {
+      const d = (p - 0.56) / 0.44;
+      const de = Math.pow(d, 1.35);
+      aStart = -1.94 + de * 3.45;
+      aEnd = 2.06 + d * 0.16;
+      thickScale = Math.max(0.18, 1.04 * (1 - de * 0.76));
+      rotShift = 0.12 + d * 0.18;
+      alpha = Math.max(0, 1 - Math.pow(d, 1.65));
+    }
+
+    if (aEnd - aStart < 0.12 || alpha <= 0.02) return;
+
+    ctx.save();
+    ctx.scale(1, flipY);
+    ctx.rotate(rotShift);
+
+    const curThick = maxThick * thickScale;
+
+    // 1. Secondary deep echo afterimage arc (like the cool purple curve behind Zero's slash!)
+    if (p > 0.08 && p < 0.85) {
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.62 * (1 - p * 0.5);
+      ctx.rotate(-0.18 - p * 0.14);
+      ctx.fillStyle = echoColor;
+      buildCrescentPath(ctx, Math.max(-2.4, aStart - 0.24), aEnd - 0.12, outerR * 0.96, curThick * 0.34, 0, 0.12, 0.22, 20);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Soft luminous outer energy bloom
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.28;
+    ctx.fillStyle = edgeColor;
+    buildCrescentPath(ctx, aStart - 0.04, aEnd + 0.04, outerR * 1.07, curThick * 1.22, 0.02, 0.12, 0.22, 24);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Bold saturated emerald/crimson outer crescent frame (creates wide colored concave band)
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.96;
+    ctx.fillStyle = edgeColor;
+    buildCrescentPath(ctx, aStart, aEnd, outerR * 1.02, curThick * 1.06, 0, 0.13, 0.22, 24);
+    ctx.fill();
+    ctx.restore();
+
+    // 4. Vibrant mid-halo band slightly inset from the concave inner edge
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.94;
+    ctx.fillStyle = midColor;
+    buildCrescentPath(ctx, aStart + 0.05, aEnd - 0.01, outerR * 0.995, curThick * 0.88, 0.04, 0.13, 0.22, 24);
+    ctx.fill();
+    ctx.restore();
+
+    // 5. Blazing pure-white core fill pushed toward the leading convex edge (matches Zero reference!)
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, alpha * 1.08);
+    ctx.fillStyle = coreColor;
+    buildCrescentPath(ctx, aStart + 0.16, aEnd - 0.03, outerR * 0.975, curThick * 0.66, 0.075, 0.12, 0.22, 24);
+    ctx.fill();
+    ctx.restore();
+
+    // 6. Crisp leading highlight rim along convex edge
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.strokeStyle = coreColor;
+    ctx.lineWidth = Math.max(2, curThick * 0.06);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const leadStart = Math.max(aStart + 0.22, aEnd - 1.55);
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const a = leadStart + (aEnd - leadStart) * t;
+      const u = (a - aStart) / Math.max(0.01, aEnd - aStart);
+      const rShape = 0.13 * Math.pow(1 - u, 1.8) + 0.22 * Math.pow(u, 2.2);
+      const r = outerR * (1 - rShape);
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 7. Energy flash star at the hilt/leading blade tip during peak swing
+    if (p < 0.65) {
+      const flashA = Math.sin((p / 0.65) * Math.PI);
+      const hx = Math.cos(aEnd) * (outerR * 0.78);
+      const hy = Math.sin(aEnd) * (outerR * 0.78);
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.globalAlpha = flashA * 0.9;
+      ctx.fillStyle = midColor;
+      drawStar(ctx, 0, 0, 4, outerR * 0.22 * flashA + 6, outerR * 0.06 * flashA + 2);
+      ctx.fillStyle = '#ffffff';
+      drawStar(ctx, 0, 0, 4, outerR * 0.13 * flashA + 3, outerR * 0.035 * flashA + 1.2);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawCrescentWavePath(ctx, tipX, halfH, leadX, backX) {
+    const frontCpX = 2 * leadX - tipX;
+    const backCpX = 2 * backX - tipX;
+    ctx.beginPath();
+    ctx.moveTo(tipX, -halfH);
+    ctx.quadraticCurveTo(frontCpX, 0, tipX, halfH);
+    ctx.quadraticCurveTo(backCpX, 0, tipX, -halfH);
+    ctx.closePath();
+  }
+
+  function drawCrescentWaveProjectile(ctx, pr, time) {
+    const pow = !!pr.powered;
+    const shimmer = 1 + Math.sin(time * 52 + (pr.seed || 0)) * 0.035;
+    const halfH = (pow ? 76 : 54) * shimmer;
+    const tipX = pow ? -26 : -19;
+    const leadX = pow ? 28 : 20;
+    const backX = pow ? 2 : 1;
+
+    const rimCol = pow ? '#ff3b68' : '#26f7a8';
+    const auraCol = pow ? '#ff6b8b' : '#7df9e5';
+    const mistRgb = pow ? '255, 190, 200' : '225, 255, 248';
+    const coreTint = pow ? '#fff5f7' : '#ffffff';
+
+    // 1. Luminous trailing mist curtain directly behind concave back edge (Kirby beam wake!)
+    ctx.save();
+    const mistLen = pow ? 96 : 68;
+    const mg = ctx.createLinearGradient(backX + 6, 0, tipX - mistLen, 0);
+    mg.addColorStop(0, `rgba(${mistRgb}, 0.56)`);
+    mg.addColorStop(0.35, pow ? 'rgba(255, 110, 145, 0.24)' : 'rgba(130, 255, 224, 0.24)');
+    mg.addColorStop(1, `rgba(${mistRgb}, 0)`);
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.moveTo(tipX + 2, -halfH * 0.94);
+    ctx.quadraticCurveTo(backX + 18, 0, tipX + 2, halfH * 0.94);
+    ctx.lineTo(tipX - mistLen, halfH * 0.72);
+    ctx.quadraticCurveTo(tipX - mistLen * 0.65, 0, tipX - mistLen, -halfH * 0.72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Attached high-speed micro-streak specks hugging the concave back curve
+    ctx.save();
+    const speckCount = pow ? 12 : 8;
+    for (let i = 0; i < speckCount; i++) {
+      const f = ((i / (speckCount - 1)) * 2 - 1) * 0.88;
+      const phase = time * 26 + i * 2.13 + (pr.seed || 0);
+      const drift = (Math.sin(phase) * 0.5 + 0.5);
+      const tNorm = 0.5 + f * 0.5;
+      const curveBackX = (1 - tNorm) * (1 - tNorm) * tipX + 2 * (1 - tNorm) * tNorm * (2 * backX - tipX) + tNorm * tNorm * tipX;
+      const sx = curveBackX - 4 - drift * (pow ? 52 : 38);
+      const sy = f * halfH * (0.92 + drift * 0.08);
+      const len = (pow ? 14 : 10) + (1 - drift) * 8;
+      ctx.globalAlpha = (1 - drift * 0.75) * 0.82;
+      ctx.strokeStyle = i % 3 === 0 ? '#ffffff' : auraCol;
+      ctx.lineWidth = i % 2 === 0 ? 2.4 : 1.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - len, sy + f * 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. Soft wide outer glow aura (layered translucent fills — fast & zero shadowBlur lag)
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = rimCol;
+    drawCrescentWavePath(ctx, tipX - 8, halfH * 1.12, leadX + 12, backX - 10);
+    ctx.fill();
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = auraCol;
+    drawCrescentWavePath(ctx, tipX - 4, halfH * 1.05, leadX + 6, backX - 5);
+    ctx.fill();
+    ctx.restore();
+
+    // 4. Crisp luminous colored crescent blade body
+    ctx.save();
+    ctx.fillStyle = rimCol;
+    drawCrescentWavePath(ctx, tipX - 1, halfH * 1.01, leadX + 2, backX - 3);
+    ctx.fill();
+
+    // Optional gold inner highlight edge when Override-powered
+    if (pow) {
+      ctx.fillStyle = '#ffe082';
+      drawCrescentWavePath(ctx, tipX, halfH * 0.96, leadX + 1, backX + 1);
+      ctx.fill();
+    }
+
+    // 5. Blazing pure-white core crescent (dominant luminous silhouette like Kirby's sword beam!)
+    ctx.fillStyle = coreTint;
+    drawCrescentWavePath(ctx, tipX + 1, halfH * 0.95, leadX - 1, backX + 3);
+    ctx.fill();
+
+    // 6. Razor-sharp forward edge specular gleam
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = pow ? 3.2 : 2.2;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.92;
+    const fCpX = 2 * (leadX + 1) - (tipX + 1);
+    ctx.beginPath();
+    ctx.moveTo(tipX + 1, -halfH * 0.96);
+    ctx.quadraticCurveTo(fCpX, 0, tipX + 1, halfH * 0.96);
+    ctx.stroke();
+
+    // 7. Tiny glittering tip glints on top & bottom horns
+    const tipPulse = 0.55 + Math.abs(Math.sin(time * 32 + (pr.seed || 0))) * 0.45;
+    ctx.globalAlpha = tipPulse * 0.9;
+    ctx.fillStyle = '#ffffff';
+    drawStar(ctx, tipX, -halfH * 0.96, 4, (pow ? 10 : 7) * tipPulse, 1.8);
+    drawStar(ctx, tipX, halfH * 0.96, 4, (pow ? 10 : 7) * tipPulse, 1.8);
+    ctx.restore();
   }
 
   function drawPlayer(ctx, p, time) {
@@ -2252,24 +2529,25 @@ const Renderer = (() => {
     }
 
     if (p.slashTimer > 0) {
-      const prog = 1 - p.slashTimer / 0.2;
+      const dur = p.slashMax || 0.24;
+      const prog = Math.max(0, Math.min(1, 1 - p.slashTimer / dur));
       const pow = p.slashPowered;
       const sAng = p.slashAngle !== undefined ? p.slashAngle : (p.dir > 0 ? 0 : Math.PI);
+      const flipY = p.slashFlipY || 1;
       ctx.save();
-      ctx.translate(p.x + Math.cos(sAng) * 16, p.y - 44 + Math.sin(sAng) * 16);
+      ctx.translate(p.x + Math.cos(sAng) * 18, p.y - 44 + Math.sin(sAng) * 18);
       ctx.rotate(sAng);
-      ctx.globalAlpha = 1 - prog * 0.72;
-      ctx.strokeStyle = pow ? '#ff4d6d' : '#2be0a6';
-      ctx.lineWidth = (pow ? 28 : 20) * (1 - prog * 0.38);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, 0, pow ? 88 : 70, -1.45 + prog * 0.35, 1.2 - prog * 0.2);
-      ctx.stroke();
-      ctx.strokeStyle = pow ? '#ffe588' : '#e6fff7';
-      ctx.lineWidth = (pow ? 11 : 8) * (1 - prog * 0.48);
-      ctx.beginPath();
-      ctx.arc(0, 0, pow ? 88 : 70, -1.35 + prog * 0.35, 1.05 - prog * 0.2);
-      ctx.stroke();
+      drawSaberCrescentArc(ctx, {
+        prog,
+        outerR: pow ? 114 : 92,
+        maxThick: pow ? 64 : 52,
+        edgeColor: pow ? '#ff2b55' : '#00e064',
+        midColor: pow ? '#ff7b93' : '#32ff9f',
+        coreColor: pow ? '#fff9e6' : '#ffffff',
+        echoColor: pow ? 'rgba(139, 36, 255, 0.55)' : 'rgba(92, 48, 255, 0.52)',
+        flipY,
+        time
+      });
       ctx.restore();
     }
 
@@ -2722,24 +3000,23 @@ const Renderer = (() => {
         ctx.restore();
       }
 
-      // Massive scarlet-gold halberd slash arc!
+      // Massive scarlet-gold animated crescent halberd slash arc!
       if (b.slashTimer > 0) {
-        const prog = 1 - b.slashTimer / 0.32;
+        const prog = Math.max(0, Math.min(1, 1 - b.slashTimer / 0.32));
         ctx.save();
-        ctx.translate(b.dir * 38, hover - 110);
+        ctx.translate(b.dir * 34, hover - 108);
         ctx.scale(b.dir, 1);
-        ctx.globalAlpha = 1 - prog * 0.62;
-        ctx.strokeStyle = '#ff3b5c';
-        ctx.lineWidth = 38 * (1 - prog * 0.32);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(0, 0, 152, -1.65 + prog * 0.3, 1.3 - prog * 0.2);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffe588';
-        ctx.lineWidth = 13;
-        ctx.beginPath();
-        ctx.arc(0, 0, 152, -1.5 + prog * 0.3, 1.15 - prog * 0.2);
-        ctx.stroke();
+        drawSaberCrescentArc(ctx, {
+          prog,
+          outerR: 168,
+          maxThick: 86,
+          edgeColor: '#ff1f4b',
+          midColor: '#ff8a3d',
+          coreColor: '#fff9e6',
+          echoColor: 'rgba(138, 22, 198, 0.56)',
+          flipY: 1,
+          time
+        });
         ctx.restore();
       }
 
@@ -2792,22 +3069,21 @@ const Renderer = (() => {
       ctx.restore();
 
       if (b.slashTimer > 0) {
-        const prog = 1 - b.slashTimer / 0.3;
+        const prog = Math.max(0, Math.min(1, 1 - b.slashTimer / 0.3));
         ctx.save();
-        ctx.translate(b.dir * 34, -80);
+        ctx.translate(b.dir * 32, -80);
         ctx.scale(b.dir, 1);
-        ctx.globalAlpha = 1 - prog * 0.65;
-        ctx.strokeStyle = b.overrideActive ? '#ffd166' : '#ff3b5c';
-        ctx.lineWidth = 30 * (1 - prog * 0.35);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(0, 0, 128, -1.5 + prog * 0.3, 1.2 - prog * 0.2);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 10;
-        ctx.beginPath();
-        ctx.arc(0, 0, 128, -1.35 + prog * 0.3, 1.0 - prog * 0.2);
-        ctx.stroke();
+        drawSaberCrescentArc(ctx, {
+          prog,
+          outerR: b.overrideActive ? 148 : 134,
+          maxThick: b.overrideActive ? 76 : 68,
+          edgeColor: b.overrideActive ? '#ff9f1c' : '#ff2b55',
+          midColor: b.overrideActive ? '#ffe066' : '#ff7b93',
+          coreColor: '#ffffff',
+          echoColor: b.overrideActive ? 'rgba(255, 68, 102, 0.48)' : 'rgba(96, 36, 224, 0.5)',
+          flipY: 1,
+          time
+        });
         ctx.restore();
       }
 
@@ -2897,17 +3173,7 @@ const Renderer = (() => {
         ctx.fill();
       } else if (pr.kind === 'wave') {
         ctx.rotate(ang);
-        ctx.strokeStyle = pr.powered ? '#ff4d6d' : '#2be0a6';
-        ctx.lineWidth = pr.powered ? 16 : 11;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(-18, 0, pr.powered ? 44 : 30, -1.05, 1.05);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = pr.powered ? 6 : 4;
-        ctx.beginPath();
-        ctx.arc(-16, 0, pr.powered ? 44 : 30, -0.95, 0.95);
-        ctx.stroke();
+        drawCrescentWaveProjectile(ctx, pr, time);
       } else if (pr.kind === 'astro') {
         // Zaku Comet homing missile!
         ctx.rotate(Math.atan2(pr.vy, pr.vx));

@@ -304,6 +304,8 @@ const Game = (() => {
       burstTimer: 0,
       specialCd: 0,
       slashTimer: 0,
+      slashMax: 0.24,
+      slashFlipY: 1,
       slashPowered: false,
       slashHitSet: null,
       muzzleTimer: 0,
@@ -1206,7 +1208,9 @@ const Game = (() => {
 
     if (wpn.id === 'katana') {
       const chip = CHIPS[selectedChipId];
-      player.slashTimer = 0.2;
+      player.slashTimer = 0.24;
+      player.slashMax = 0.24;
+      player.slashFlipY = (player.slashFlipY || 1) * -1;
       player.slashPowered = powered;
       player.slashAngle = ang;
       player.slashHitSet = new Set();
@@ -1217,7 +1221,30 @@ const Game = (() => {
         player.vy = Math.min(player.vy, sinA * (powered ? 260 : 190));
       }
       AudioSys.sfx.katana(powered);
-      // Launch Samurai Crescent Wave along cursor aim vector
+      // Instant sweeping spark arcs along the beam saber crescent edge
+      const sparkCount = powered ? 14 : 9;
+      for (let s = 0; s < sparkCount; s++) {
+        const u = s / (sparkCount - 1);
+        const sa = ang + (-1.65 + u * 3.1) * player.slashFlipY;
+        const sr = (powered ? 94 : 74) * (0.78 + Math.random() * 0.28);
+        const sp = 140 + Math.random() * 180;
+        const tangent = sa + Math.PI * 0.5 * player.slashFlipY;
+        particles.push({
+          x: player.x + cosA * 18 + Math.cos(sa) * sr,
+          y: originY + sinA * 18 + Math.sin(sa) * sr,
+          vx: Math.cos(tangent) * sp + Math.cos(sa) * 55,
+          vy: Math.sin(tangent) * sp + Math.sin(sa) * 55,
+          size: powered ? 3.2 : 2.5,
+          len: 14 + Math.random() * 14,
+          color: s % 2 === 0 ? '#ffffff' : (powered ? '#ff6b8b' : '#2dff9f'),
+          life: 0.16 + Math.random() * 0.14,
+          age: 0,
+          grav: 0,
+          drag: 4.5,
+          streak: true
+        });
+      }
+      // Launch luminous crescent wave blade along cursor aim vector
       const spd = powered ? 760 : 660;
       projectiles.push({
         owner: 'player',
@@ -1228,12 +1255,13 @@ const Game = (() => {
         vx: cosA * spd,
         vy: sinA * spd,
         angle: ang,
-        r: powered ? 42 : 28,
+        r: powered ? 48 : 34,
         dmg: Math.round((powered ? 54 : 30) * chip.katanaMult),
         pierce: true,
         guardBreak: true,
         hitSet: new Set(),
-        life: powered ? 0.95 : 0.7
+        seed: Math.random() * 100,
+        life: powered ? 1.05 : 0.78
       });
       if (powered) {
         addPopup(player.x, player.y - 106, 'POWER WAVE!', '#ff758f', 16);
@@ -3007,8 +3035,46 @@ const Game = (() => {
         continue;
       }
 
-      // Directional exhaust particles on Charge shots
-      if (pr.kind === 'finalCharge' && Math.random() < 0.9) {
+      // Directional exhaust & crescent wake particles
+      if (pr.kind === 'wave') {
+        const sp = Math.hypot(pr.vx, pr.vy) || 1;
+        const ux = pr.vx / sp, uy = pr.vy / sp;
+        const px = -uy, py = ux;
+        const halfH = pr.powered ? 72 : 50;
+        const tipX = pr.powered ? -24 : -18;
+        const backX = pr.powered ? 2 : 1;
+        const wakeCount = pr.powered ? 9 : 6;
+        for (let k = 0; k < wakeCount; k++) {
+          const f = (Math.random() * 2 - 1) * 0.95;
+          const tNorm = 0.5 + f * 0.5;
+          // Follow the concave trailing edge of the crescent blade
+          const curveX = (1 - tNorm) * (1 - tNorm) * tipX + 2 * (1 - tNorm) * tNorm * (2 * backX - tipX) + tNorm * tNorm * tipX;
+          const offsetBack = -(2 + Math.random() * 14);
+          const ox = pr.x + ux * (curveX + offsetBack) + px * (f * halfH);
+          const oy = pr.y + uy * (curveX + offsetBack) + py * (f * halfH);
+          const driftBack = -(85 + Math.random() * 195);
+          const fanSide = f * (28 + Math.random() * 64) + (Math.random() - 0.5) * 32;
+          const isDustDot = Math.random() < 0.28;
+          const colPick = Math.random();
+          const pCol = pr.powered
+            ? (colPick < 0.58 ? '#ffffff' : colPick < 0.82 ? '#ffe082' : '#ff6b8b')
+            : (colPick < 0.62 ? '#ffffff' : colPick < 0.86 ? '#a7ffdf' : '#2efca8');
+          particles.push({
+            x: ox,
+            y: oy,
+            vx: ux * driftBack + px * fanSide,
+            vy: uy * driftBack + py * fanSide,
+            size: isDustDot ? (1.4 + Math.random() * 2.1) : (1.5 + Math.random() * 1.9),
+            len: isDustDot ? 0 : (10 + Math.random() * 16),
+            color: pCol,
+            life: isDustDot ? (0.18 + Math.random() * 0.22) : (0.16 + Math.random() * 0.18),
+            age: 0,
+            grav: 0,
+            drag: 2.8,
+            streak: !isDustDot
+          });
+        }
+      } else if (pr.kind === 'finalCharge' && Math.random() < 0.9) {
         const sp = Math.hypot(pr.vx, pr.vy) || 1;
         const ux = pr.vx / sp, uy = pr.vy / sp;
         const spread = (Math.random() - 0.5) * 90;
@@ -3121,6 +3187,11 @@ const Game = (() => {
       if (pt.age >= pt.life) {
         particles.splice(i, 1);
         continue;
+      }
+      if (pt.drag) {
+        const damp = Math.exp(-pt.drag * dt);
+        pt.vx *= damp;
+        pt.vy *= damp;
       }
       pt.vy += pt.grav * dt;
       pt.x += pt.vx * dt;
@@ -3490,14 +3561,28 @@ const Game = (() => {
         if (pr && !pr.dead) Renderer.drawProjectile(ctx, pr, worldTime);
       }
 
-      // Particles
+      // Particles (circular sparks + velocity-aligned luminous streaks)
       for (const pt of particles) {
         const a = Math.max(0, 1 - pt.age / pt.life);
         ctx.globalAlpha = a;
-        ctx.fillStyle = pt.color;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.size * a + 1, 0, Math.PI * 2);
-        ctx.fill();
+        if (pt.streak) {
+          const sp = Math.hypot(pt.vx, pt.vy) || 1;
+          const dx = pt.vx / sp;
+          const dy = pt.vy / sp;
+          const segLen = (pt.len || 12) * (0.35 + a * 0.65);
+          ctx.strokeStyle = pt.color;
+          ctx.lineWidth = Math.max(1, pt.size * (0.45 + a * 0.55));
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(pt.x - dx * segLen, pt.y - dy * segLen);
+          ctx.lineTo(pt.x + dx * segLen * 0.25, pt.y + dy * segLen * 0.25);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size * a + 1, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.globalAlpha = 1;
 
