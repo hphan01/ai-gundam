@@ -482,6 +482,7 @@ const Renderer = (() => {
       loadOne('rx78Form3Portrait', assetMap.rx78Form3Portrait, false),
       loadOne('zakuRedPortrait', assetMap.zakuRedPortrait, false),
       loadOne('heroSheet', assetMap.heroSheet, true),
+      loadOne('heroAwakenedSheet', assetMap.heroAwakenedSheet, true),
       loadOne('zakuGreenSheet', assetMap.zakuGreenSheet, true),
       loadOne('zakuGoldSheet', assetMap.zakuGoldSheet, true),
       loadOne('zakuWhiteSheet', assetMap.zakuWhiteSheet, true),
@@ -588,7 +589,7 @@ const Renderer = (() => {
     }
   }
 
-  function drawJetPlume(ctx, x, y, angle, length, width, theme, time, intensity = 1) {
+  function drawJetPlume(ctx, x, y, angle, length, width, theme, time, intensity = 1, hideNozzle = false) {
     const palettes = {
       cyan: { glow: 'rgba(56, 232, 200, 0.72)', outer: '#0ea5e9', mid: '#38f9d7', core: '#ffffff', ring: 'rgba(125, 249, 255, 0.55)' },
       gold: { glow: 'rgba(255, 190, 64, 0.85)', outer: '#f97316', mid: '#ffe066', core: '#ffffff', ring: 'rgba(255, 230, 128, 0.65)' },
@@ -604,13 +605,15 @@ const Renderer = (() => {
     ctx.translate(x, y);
     ctx.rotate(angle);
 
-    // Metallic nozzle lip
-    ctx.fillStyle = '#334155';
-    ctx.beginPath();
-    ctx.roundRect(-5, -w * 0.56, 9, w * 1.12, 2.5);
-    ctx.fill();
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(-3, -w * 0.48, 3, w * 0.96);
+    if (!hideNozzle) {
+      // Metallic nozzle lip
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(-5, -w * 0.56, 9, w * 1.12, 2.5);
+      ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-3, -w * 0.48, 3, w * 0.96);
+    }
 
     ctx.globalCompositeOperation = 'lighter';
 
@@ -2026,6 +2029,31 @@ const Renderer = (() => {
   }
 
   function getPlayerFrame(p, time) {
+    const useAwSheet = !!p.awakened && imgs.heroAwakenedSheet && imgs.heroAwakenedSheet.complete;
+    if (useAwSheet) {
+      // 23-frame articulated Awakened sheet (Astray Red Frame Custom, rigid backpack)
+      if (p.slashTimer > 0) {
+        const dur = p.slashMax || 0.24;
+        const prog = Math.max(0, Math.min(0.999, (dur - p.slashTimer) / dur));
+        return 19 + Math.floor(prog * 4);
+      }
+      if (p.sliding) {
+        return 15 + (Math.floor(time * 16) % 2);
+      }
+      if (p.shootPoseTimer > 0) {
+        return p.shootPoseTimer > 0.06 ? 17 : 18;
+      }
+      if (!p.grounded) {
+        if (p.vy < -180) return 12;
+        if (p.vy <= 180) return 13;
+        return 14;
+      }
+      if (Math.abs(p.vx) > 25) {
+        return 4 + (Math.floor(p.animTime * 16) % 8);
+      }
+      return Math.floor(time * 6) % 4;
+    }
+
     if (p.slashTimer > 0) {
       const dur = p.slashMax || 0.24;
       const prog = Math.max(0, Math.min(0.999, (dur - p.slashTimer) / dur));
@@ -2327,14 +2355,30 @@ const Renderer = (() => {
   function drawPlayer(ctx, p, time) {
     if (p.dead) return;
     const isAwakened = !!p.awakened && imgs.heroAwakened && imgs.heroAwakened.complete;
-    const sheet = imgs.heroSheet;
-    const frameCount = 21;
-    const drawH = isAwakened ? 124 : 104;
+    const useAwSheet = !!p.awakened && imgs.heroAwakenedSheet && imgs.heroAwakenedSheet.complete;
+    const sheet = useAwSheet ? imgs.heroAwakenedSheet : imgs.heroSheet;
+    const frameCount = useAwSheet ? 23 : 21;
+    const drawH = useAwSheet ? 178 : (isAwakened ? 128 : 104);
 
     if (p.trails && p.trails.length) {
-      if (isAwakened && (cyanTint.heroAwakened || goldTint.heroAwakened)) {
+      if (useAwSheet && (cyanTint.heroAwakenedSheet || goldTint.heroAwakenedSheet)) {
+        const fw = sheet.width / frameCount;
+        const fh = sheet.height;
+        for (const tr of p.trails) {
+          const img = tr.override ? goldTint.heroAwakenedSheet : cyanTint.heroAwakenedSheet;
+          const fIdx = Math.max(0, Math.min(frameCount - 1, tr.frameIdx ?? 15));
+          ctx.save();
+          ctx.globalAlpha = tr.alpha * 0.45;
+          ctx.translate(tr.x, tr.y + 13);
+          ctx.scale(-tr.dir, 1);
+          ctx.rotate(-tr.tilt);
+          const h = tr.h || drawH;
+          const w = h * (fw / fh);
+          ctx.drawImage(img, fIdx * fw, 0, fw, fh, -w * 0.5, -h, w, h);
+          ctx.restore();
+        }
+      } else if (isAwakened && (cyanTint.heroAwakened || goldTint.heroAwakened)) {
         const awImg = imgs.heroAwakened;
-        const awW = drawH * (awImg.width / awImg.height);
         for (const tr of p.trails) {
           const img = tr.override ? (goldTint.heroAwakened || awImg) : (cyanTint.heroAwakened || awImg);
           ctx.save();
@@ -2347,12 +2391,13 @@ const Renderer = (() => {
           ctx.drawImage(img, -tw * 0.5, -th, tw, th);
           ctx.restore();
         }
-      } else if (cyanTint.heroSheet && goldTint.heroSheet && sheet) {
-        const fw = sheet.width / frameCount;
-        const fh = sheet.height;
+      } else if (cyanTint.heroSheet && goldTint.heroSheet && imgs.heroSheet) {
+        const hSheet = imgs.heroSheet;
+        const fw = hSheet.width / 21;
+        const fh = hSheet.height;
         for (const tr of p.trails) {
           const img = tr.override ? goldTint.heroSheet : cyanTint.heroSheet;
-          const fIdx = tr.frameIdx ?? (tr.tilt > 0.15 ? 13 : 5);
+          const fIdx = Math.max(0, Math.min(20, tr.frameIdx ?? (tr.tilt > 0.15 ? 13 : 5)));
           ctx.save();
           ctx.globalAlpha = tr.alpha * 0.45;
           ctx.translate(tr.x, tr.y);
@@ -2447,7 +2492,7 @@ const Renderer = (() => {
     if (p.crouching && !p.sliding) {
       sx = 1.05;
       sy = 0.86;
-    } else if (isAwakened) {
+    } else if (isAwakened && !useAwSheet) {
       if (p.sliding) {
         sx = 1.12;
         sy = 0.84;
@@ -2472,33 +2517,122 @@ const Renderer = (() => {
     }
     if (p.recoil > 0) tilt -= p.recoil * 0.08;
 
-    // Upgraded layered mecha jet boosters (crimson-gold Tactical Arms Flight Unit plumes when awakened!)
+    // Exact per-frame sole & backpack anchor coordinates in 256x256 cell bottom-center space
+    // [frontX, frontY, backX, backY, packMidX, packMidY, packTopX, packTopY]
+    const AW_JET_ANCHORS = [
+      [-38.0, -30.0, 45.5, -25.0, 48.0, -132.0, 48.0, -156.0], // 0: Idle 0
+      [-38.0, -30.0, 45.5, -25.0, 47.9, -135.7, 47.6, -159.7], // 1: Idle 1
+      [-38.0, -30.0, 45.5, -25.0, 48.0, -132.0, 48.0, -156.0], // 2: Idle 2
+      [-38.0, -30.0, 45.5, -25.0, 48.1, -128.3, 48.4, -152.3], // 3: Idle 3
+      [-25.6, -38.0, 64.6, -46.0, 47.2, -147.6, 45.1, -171.5], // 4: Glide 0
+      [-25.6, -36.2, 64.6, -44.2, 47.2, -145.1, 45.1, -169.0], // 5: Glide 1
+      [-25.6, -35.5, 64.6, -43.5, 47.2, -144.1, 45.1, -168.0], // 6: Glide 2
+      [-25.6, -36.2, 64.6, -44.2, 47.2, -145.1, 45.1, -169.0], // 7: Glide 3
+      [-25.6, -38.0, 64.6, -46.0, 47.2, -147.6, 45.1, -171.5], // 8: Glide 4
+      [-25.6, -39.8, 64.6, -47.7, 47.2, -150.1, 45.1, -174.0], // 9: Glide 5
+      [-25.6, -40.5, 64.6, -48.5, 47.2, -151.2, 45.1, -175.1], // 10: Glide 6
+      [-25.6, -39.8, 64.6, -47.7, 47.2, -150.1, 45.1, -174.0], // 11: Glide 7
+      [-54.5, -52.3, 55.6, -42.9, 47.6, -147.0, 46.3, -171.0], // 12: Jump up
+      [-49.0, -51.2, 37.9, -35.0, 48.0, -148.2, 48.0, -172.2], // 13: Hover / Apex
+      [-29.6, -32.0, 37.9, -25.0, 48.4, -136.2, 50.0, -160.1], // 14: Fall
+      [-81.1, -49.1, 78.2, -34.1, 45.5, -112.1, 40.5, -135.6], // 15: Slide 0
+      [-83.4, -52.8, 81.1, -38.0, 46.0, -115.2, 41.9, -138.8], // 16: Slide 1
+      [-38.0, -30.0, 45.5, -25.0, 51.7, -129.4, 53.0, -153.3], // 17: Shoot 0
+      [-38.0, -30.0, 45.5, -25.0, 49.0, -131.1, 49.4, -155.1], // 18: Shoot 1
+      [-49.0, -35.2, 45.5, -25.0, 51.8, -127.6, 53.9, -151.5], // 19: Slash 0
+      [-63.1, -41.6, 61.4, -39.2, 39.7, -135.5, 36.4, -159.2], // 20: Slash 1
+      [-58.5, -39.3, 58.6, -36.0, 42.7, -137.2, 40.2, -161.0], // 21: Slash 2
+      [-38.0, -30.0, 45.5, -25.0, 47.7, -133.7, 46.9, -157.7], // 22: Slash 3
+    ];
+    const BASE_JET_ANCHORS = [
+      [-21.0, -14.0, 56.5, -11.0, 72.0, -108.0, 72.0, -122.0], // 0: Idle 0
+      [-21.0, -14.0, 56.5, -11.0, 72.0, -108.0, 72.0, -122.0], // 1: Idle 1
+      [-21.0, -14.0, 56.5, -11.0, 72.0, -108.0, 72.0, -122.0], // 2: Idle 2
+      [-21.0, -14.0, 56.5, -11.0, 72.0, -108.0, 72.0, -122.0], // 3: Idle 3
+      [-48.5, -16.0, 64.0, -21.0, 76.0, -104.0, 76.0, -118.0], // 4: Run 0
+      [-22.0, -15.0, 57.0, -14.0, 76.0, -104.0, 76.0, -118.0], // 5: Run 1
+      [-12.0, -12.0, 40.5,  -4.0, 75.0, -106.0, 75.0, -120.0], // 6: Run 2
+      [ -9.0, -12.0, 33.5,  -3.0, 75.0, -106.0, 75.0, -120.0], // 7: Run 3
+      [-19.5, -13.0, 53.0,  -9.0, 76.0, -104.0, 76.0, -118.0], // 8: Run 4
+      [-24.0, -15.0, 48.0, -21.0, 76.0, -104.0, 76.0, -118.0], // 9: Run 5
+      [-24.0, -24.0, 56.0, -22.0, 74.0, -108.0, 74.0, -122.0], // 10: Jump up
+      [-19.5, -25.0, 49.5, -16.0, 78.0, -104.0, 78.0, -118.0], // 11: Hover / Apex
+      [-22.0, -12.0, 53.0,  -9.0, 80.0, -102.0, 80.0, -116.0], // 12: Fall
+      [-71.0,  -4.0, 36.0,  -5.0, 66.0,  -98.0, 66.0, -112.0], // 13: Slide 0
+      [-72.5,  -7.0, 39.0,  -7.0, 66.0, -100.0, 66.0, -114.0], // 14: Slide 1
+      [-21.0, -14.0, 56.5, -11.0, 72.0, -108.0, 72.0, -122.0], // 15: Shoot 0
+      [-21.0, -14.0, 56.5, -11.0, 72.0, -108.0, 72.0, -122.0], // 16: Shoot 1
+      [-24.5, -15.0, 56.5, -11.0, 72.0, -108.0, 72.0, -122.0], // 17: Slash 0
+      [-32.0, -16.0, 45.0, -21.0, 72.0, -108.0, 72.0, -122.0], // 18: Slash 1
+      [-27.0, -15.0, 61.5, -19.0, 72.0, -108.0, 72.0, -122.0], // 19: Slash 2
+      [-21.0, -14.0, 56.5, -11.0, 72.0, -108.0, 72.0, -122.0], // 20: Slash 3
+    ];
+
+    const frameIdx = getPlayerFrame(p, time);
+    const sheetYOff = useAwSheet ? 13 : 0;
+    const sheetScale = drawH / 256;
+    const effTilt = useAwSheet ? tilt * 0.45 : tilt;
+    const flipX = p.dir > 0 ? -1 : 1;
+    const ancRow = useAwSheet
+      ? AW_JET_ANCHORS[Math.max(0, Math.min(AW_JET_ANCHORS.length - 1, frameIdx | 0))]
+      : BASE_JET_ANCHORS[Math.max(0, Math.min(BASE_JET_ANCHORS.length - 1, frameIdx | 0))];
+    const toWorldAnchor = (cx, cy) => {
+      const lx = cx * sheetScale;
+      const ly = cy * sheetScale;
+      const c = effTilt ? Math.cos(-effTilt) : 1;
+      const s = effTilt ? Math.sin(-effTilt) : 0;
+      const rx = lx * c - ly * s;
+      const ry = lx * s + ly * c;
+      return {
+        x: p.x + flipX * sx * rx,
+        y: p.y + bobY + sheetYOff + sy * ry
+      };
+    };
+    const frontFoot = toWorldAnchor(ancRow[0], ancRow[1]);
+    const backFoot = toWorldAnchor(ancRow[2], ancRow[3]);
+    const packMid = toWorldAnchor(ancRow[4], ancRow[5]);
+    const packTop = toWorldAnchor(ancRow[6], ancRow[7]);
+
+    // Upgraded layered mecha jet boosters pinned cleanly to actual boot soles & Tactical Arms backpack
     const boosterTheme = p.overrideActive ? 'gold' : (isAwakened ? 'red' : 'cyan');
+    const rearHorizAng = p.dir > 0 ? Math.PI : 0;
+    const vxAirTilt = Math.max(-0.22, Math.min(0.22, -(p.vx || 0) / 1450));
     if (p.hovering) {
       const climbBoost = p.vy < -60 ? Math.min(0.45, Math.abs(p.vy) / 520) : 0;
-      const hoverPulse = (0.94 + Math.sin(time * 28) * 0.1) + climbBoost;
-      drawJetPlume(ctx, p.x - 16, p.y - 16, Math.PI * 0.56, 60, 14, boosterTheme, time, 1.05 * hoverPulse);
-      drawJetPlume(ctx, p.x + 16, p.y - 16, Math.PI * 0.44, 60, 14, boosterTheme, time, 1.05 * hoverPulse);
+      const hoverPulse = (0.94 + Math.sin(time * 28) * 0.09) + climbBoost;
+      const bootAngF = Math.PI * 0.5 + vxAirTilt + p.dir * 0.04;
+      const bootAngB = Math.PI * 0.5 + vxAirTilt + p.dir * 0.12;
+      drawJetPlume(ctx, frontFoot.x, frontFoot.y, bootAngF, isAwakened ? 48 : 42, isAwakened ? 11 : 10, boosterTheme, time, 0.98 * hoverPulse, true);
+      drawJetPlume(ctx, backFoot.x, backFoot.y, bootAngB, isAwakened ? 48 : 42, isAwakened ? 11 : 10, boosterTheme, time, 0.98 * hoverPulse, true);
       if (isAwakened) {
-        drawJetPlume(ctx, p.x - p.dir * 32, p.y - 54, Math.PI * 0.62, 54, 13, boosterTheme, time, 1.12 * hoverPulse);
-        drawJetPlume(ctx, p.x + p.dir * 10, p.y - 54, Math.PI * 0.38, 54, 13, boosterTheme, time, 1.12 * hoverPulse);
+        const packAng = Math.PI * 0.5 + vxAirTilt * 1.15 + p.dir * 0.34;
+        drawJetPlume(ctx, packMid.x, packMid.y, packAng, 44, 11, boosterTheme, time, 1.02 * hoverPulse, true);
+        drawJetPlume(ctx, packTop.x, packTop.y, packAng + p.dir * 0.08, 38, 9.5, boosterTheme, time, 0.92 * hoverPulse, true);
       }
     } else if (p.sliding) {
-      const exhaustAng = p.dir > 0 ? Math.PI : 0;
-      drawJetPlume(ctx, p.x - p.dir * 26, p.y - 34, exhaustAng - p.dir * 0.08, 62, 14, boosterTheme, time, 1.15);
-      drawJetPlume(ctx, p.x - p.dir * 24, p.y - 18, exhaustAng + p.dir * 0.06, 74, 17, boosterTheme, time, 1.25);
+      drawJetPlume(ctx, backFoot.x, backFoot.y, rearHorizAng - p.dir * 0.06, 52, 13, boosterTheme, time, 1.15, true);
+      drawJetPlume(ctx, packMid.x, packMid.y, rearHorizAng + p.dir * 0.06, 56, 13, boosterTheme, time, 1.12, true);
+      if (isAwakened) {
+        drawJetPlume(ctx, frontFoot.x, frontFoot.y, rearHorizAng - p.dir * 0.18, 28, 8.5, boosterTheme, time, 0.8, true);
+      }
     } else if (!p.grounded && p.vy < -50) {
-      const upRatio = Math.min(1.2, Math.max(0.55, Math.abs(p.vy) / 560));
-      const baseAng = p.dir > 0 ? Math.PI * 0.58 : Math.PI * 0.42;
-      drawJetPlume(ctx, p.x - p.dir * 18, p.y - 22, baseAng, 48, 12, boosterTheme, time, upRatio);
-      drawJetPlume(ctx, p.x - p.dir * 6, p.y - 14, Math.PI * 0.5 + (p.dir > 0 ? 0.14 : -0.14), 38, 10, boosterTheme, time, upRatio * 0.85);
-    } else if ((p.overrideActive || isAwakened) && Math.abs(p.vx) > 150) {
-      const exhaustAng = p.vx >= 0 ? Math.PI : 0;
-      const spdInt = Math.min(1.1, Math.abs(p.vx) / 390);
-      drawJetPlume(ctx, p.x - p.dir * 26, p.y - 56, exhaustAng - p.dir * 0.16, 48, 11, boosterTheme, time, spdInt);
-      drawJetPlume(ctx, p.x - p.dir * 24, p.y - 38, exhaustAng + p.dir * 0.10, 38, 9, boosterTheme, time, spdInt * 0.82);
+      const upRatio = Math.min(1.18, Math.max(0.55, Math.abs(p.vy) / 560));
+      const jumpAng = Math.PI * 0.5 + vxAirTilt + p.dir * 0.14;
+      drawJetPlume(ctx, frontFoot.x, frontFoot.y, jumpAng - p.dir * 0.04, isAwakened ? 42 : 36, 10.5, boosterTheme, time, upRatio, true);
+      drawJetPlume(ctx, backFoot.x, backFoot.y, jumpAng + p.dir * 0.04, isAwakened ? 42 : 36, 10.5, boosterTheme, time, upRatio * 0.96, true);
+      if (isAwakened) {
+        drawJetPlume(ctx, packMid.x, packMid.y, jumpAng + p.dir * 0.28, 36, 9.5, boosterTheme, time, upRatio * 0.88, true);
+      }
+    } else if ((isAwakened && p.grounded && Math.abs(p.vx) > 35) || (p.overrideActive && p.grounded && Math.abs(p.vx) > 150)) {
+      const spdInt = Math.min(1.15, Math.max(0.68, Math.abs(p.vx) / 360));
+      const skateAng = rearHorizAng - p.dir * 0.34;
+      drawJetPlume(ctx, frontFoot.x, frontFoot.y, skateAng, 32, 9.5, boosterTheme, time, spdInt * 0.95, true);
+      drawJetPlume(ctx, backFoot.x, backFoot.y, skateAng + p.dir * 0.04, 34, 10, boosterTheme, time, spdInt, true);
+      drawJetPlume(ctx, packMid.x, packMid.y, rearHorizAng - p.dir * 0.08, 44, 11, boosterTheme, time, spdInt, true);
     } else if (!p.grounded && (p.overrideActive || isAwakened)) {
-      drawJetPlume(ctx, p.x - p.dir * 16, p.y - 34, Math.PI * 0.5, 30, 9, boosterTheme, time, 0.55);
+      const airAng = Math.PI * 0.5 + vxAirTilt + p.dir * 0.1;
+      drawJetPlume(ctx, frontFoot.x, frontFoot.y, airAng, 26, 8, boosterTheme, time, 0.55, true);
+      drawJetPlume(ctx, backFoot.x, backFoot.y, airAng, 26, 8, boosterTheme, time, 0.55, true);
     }
 
     // Subtle temporary hover thruster fuel micro-bar while hovering or recharging
@@ -2516,8 +2650,6 @@ const Renderer = (() => {
       ctx.fill();
       ctx.restore();
     }
-
-    const frameIdx = getPlayerFrame(p, time);
     const pHpFrac = p.maxHp ? p.hp / p.maxHp : 1;
     let tint = null;
     let tintAlpha = 0;
@@ -2535,12 +2667,16 @@ const Renderer = (() => {
     ctx.save();
     ctx.translate(p.x + jitterX, p.y + bobY + jitterY);
     ctx.globalAlpha = invulnAlpha;
-    if (isAwakened) {
+    if (useAwSheet) {
+      drawSheetFrame(ctx, 'heroAwakenedSheet', frameIdx, 23, drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
+        sx, sy, tilt: tilt * 0.45, yOffset: 13, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 3.1
+      });
+    } else if (isAwakened) {
       drawSingleSprite(ctx, 'heroAwakened', drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
         sx, sy, tilt, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 3.1
       });
-    } else if (sheet && sheet.complete) {
-      drawSheetFrame(ctx, 'heroSheet', frameIdx, frameCount, drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
+    } else if (imgs.heroSheet && imgs.heroSheet.complete) {
+      drawSheetFrame(ctx, 'heroSheet', frameIdx, 21, drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
         sx, sy, tilt, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 1.7
       });
     } else if (imgs.hero && imgs.hero.complete) {
@@ -3653,11 +3789,282 @@ const Renderer = (() => {
     }
   }
 
+  function drawWeaponAbsorb(ctx, seq, player, time) {
+    if (!seq || !player) return;
+    const dur = seq.dur || 2.15;
+    const t = Math.max(0, Math.min(1, seq.age / dur));
+    const sx = seq.x;
+    const sy = seq.y;
+    const px = player.x;
+    const py = player.y - (player.sliding ? 24 : 44);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Phase 1 & fade-out: Glowing Boss Core Sphere at Char's defeat position
+    const appear = Math.min(1, seq.age / 0.24);
+    const shrink = seq.age > 0.5 ? Math.max(0, 1 - (seq.age - 0.5) / 1.45) : 1;
+    const coreScale = appear * shrink;
+    if (coreScale > 0.01) {
+      const pulse = 1 + Math.sin(time * 22) * 0.14;
+      const r = 34 * coreScale * pulse;
+
+      // Outer crimson-gold aura
+      const aura = ctx.createRadialGradient(sx, sy, 2, sx, sy, r * 2.4);
+      aura.addColorStop(0, 'rgba(255, 255, 245, 0.95)');
+      aura.addColorStop(0.28, 'rgba(255, 117, 143, 0.85)');
+      aura.addColorStop(0.62, 'rgba(255, 209, 102, 0.45)');
+      aura.addColorStop(1, 'rgba(255, 45, 85, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating radial light rays
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(time * 3.4);
+      ctx.fillStyle = 'rgba(255, 232, 160, 0.65)';
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath();
+        ctx.moveTo(0, -4 * coreScale);
+        ctx.lineTo(r * 2.15, 0);
+        ctx.lineTo(0, 4 * coreScale);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Classic Mega Man concentric pulsing energy rings around core
+      for (let k = 0; k < 2; k++) {
+        const ringP = ((time * 1.9 + k * 0.5) % 1);
+        ctx.strokeStyle = k === 0 ? `rgba(255, 117, 143, ${(1 - ringP) * 0.85})` : `rgba(255, 214, 102, ${(1 - ringP) * 0.75})`;
+        ctx.lineWidth = 3 * coreScale;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r * (0.7 + ringP * 1.9), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Bright core star
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(sx, sy, r * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Phase 2: Swirling Mega Man Energy Spheres & Plasma Ribbons streaming into Gundam
+    if (seq.age >= 0.34) {
+      const streamT = Math.max(0, Math.min(1, (seq.age - 0.34) / (dur - 0.42)));
+      const orbCount = 24;
+      const dist = Math.hypot(px - sx, py - sy);
+      const midX = (sx + px) * 0.5;
+      const midY = (sy + py) * 0.5 - Math.min(130, 50 + dist * 0.16);
+
+      // Faint guiding plasma ribbon streams
+      for (let s = 0; s < 3; s++) {
+        const archOffset = (s - 1) * 52;
+        const grad = ctx.createLinearGradient(sx, sy, px, py);
+        grad.addColorStop(0, 'rgba(255, 117, 143, 0.08)');
+        grad.addColorStop(0.5, s === 1 ? 'rgba(255, 232, 165, 0.42)' : 'rgba(255, 92, 138, 0.35)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0.55)');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = s === 1 ? 5 : 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(midX, midY + archOffset, px, py);
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < orbCount; i++) {
+        const stagger = (i / orbCount) * 0.58;
+        const u = Math.max(0, Math.min(1, (streamT - stagger) / 0.42));
+        if (u <= 0 || u >= 1) continue;
+
+        const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        const arch = (i % 3 - 1) * 58 + Math.sin(i * 2.1 + time * 8) * 28 * (1 - ease);
+        const cx = midX;
+        const cy = midY + arch;
+        const inv = 1 - ease;
+        const ox = inv * inv * sx + 2 * inv * ease * cx + ease * ease * px;
+        const oy = inv * inv * sy + 2 * inv * ease * cy + ease * ease * py;
+
+        // Trailing comet tail
+        const prevEase = Math.max(0, ease - 0.08);
+        const pinv = 1 - prevEase;
+        const tx = pinv * pinv * sx + 2 * pinv * prevEase * cx + prevEase * prevEase * px;
+        const ty = pinv * pinv * sy + 2 * pinv * prevEase * cy + prevEase * prevEase * py;
+
+        const isGold = i % 3 === 1;
+        ctx.strokeStyle = isGold ? 'rgba(255, 214, 102, 0.72)' : 'rgba(255, 92, 138, 0.78)';
+        ctx.lineWidth = 7 * (1 - ease * 0.35);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(ox, oy);
+        ctx.stroke();
+
+        // Glowing Mega Man sphere
+        const orbR = (8.5 + (i % 2) * 2.5) * (0.75 + Math.sin(u * Math.PI) * 0.45);
+        const og = ctx.createRadialGradient(ox, oy, 1, ox, oy, orbR * 2);
+        og.addColorStop(0, '#ffffff');
+        og.addColorStop(0.45, isGold ? '#ffd166' : '#ff6b8b');
+        og.addColorStop(1, 'rgba(255, 45, 85, 0)');
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.arc(ox, oy, orbR * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Phase 3: Dragon Ball Z Power-Up Flame Ki Aura + Lightning + Shock Rings on hovering Gundam
+    const absorbBuild = Math.max(0, Math.min(1, (seq.age - 0.35) / (dur - 0.45)));
+    if (absorbBuild > 0.02) {
+      const auraS = 0.72 + absorbBuild * 0.75;
+
+      // Ground air-pressure blast ring below floating Gundam
+      const groundY = seq.floorY || (player.y + 115);
+      for (let gIdx = 0; gIdx < 2; gIdx++) {
+        const gp = ((time * 2.8 + gIdx * 0.5) % 1);
+        ctx.strokeStyle = `rgba(255, 224, 130, ${(1 - gp) * 0.72 * absorbBuild})`;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(px, groundY - 4, 34 + gp * 110 * auraS, 8 + gp * 18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Roaring DBZ blazing flame Ki tongues around hovering Gundam
+      const drawKiFlame = (wScale, hScale, colTop, colMid, colBot, alpha) => {
+        const baseY = player.y + 8;
+        const h = (148 + Math.sin(time * 34) * 14) * auraS * hScale;
+        const w = (54 + Math.cos(time * 29) * 8) * auraS * wScale;
+        const fg = ctx.createLinearGradient(px, baseY - h, px, baseY);
+        fg.addColorStop(0, colTop);
+        fg.addColorStop(0.55, colMid);
+        fg.addColorStop(1, colBot);
+        ctx.fillStyle = fg;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.moveTo(px - w * 0.86, baseY);
+        ctx.bezierCurveTo(px - w * 1.18, baseY - h * 0.32, px - w * 0.92, baseY - h * 0.72, px - w * 0.42, baseY - h * 0.86);
+        ctx.lineTo(px - w * 0.24, baseY - h * 0.68);
+        ctx.lineTo(px + Math.sin(time * 38) * 10, baseY - h * 1.08);
+        ctx.lineTo(px + w * 0.26, baseY - h * 0.70);
+        ctx.lineTo(px + w * 0.46, baseY - h * 0.88);
+        ctx.bezierCurveTo(px + w * 0.94, baseY - h * 0.70, px + w * 1.18, baseY - h * 0.30, px + w * 0.86, baseY);
+        ctx.closePath();
+        ctx.fill();
+      };
+
+      drawKiFlame(1.18, 1.14, 'rgba(255, 62, 98, 0)', 'rgba(255, 77, 109, 0.72)', 'rgba(255, 45, 85, 0.85)', 0.55 * absorbBuild);
+      drawKiFlame(0.92, 0.96, 'rgba(255, 214, 102, 0)', 'rgba(255, 209, 102, 0.86)', 'rgba(255, 162, 48, 0.9)', 0.65 * absorbBuild);
+      drawKiFlame(0.62, 0.78, 'rgba(255, 255, 255, 0)', 'rgba(255, 248, 220, 0.9)', 'rgba(255, 255, 255, 0.95)', 0.75 * absorbBuild);
+      ctx.globalAlpha = 1;
+
+      const coreGlowR = 54 + absorbBuild * 72;
+      const cg = ctx.createRadialGradient(px, py, 6, px, py, coreGlowR);
+      cg.addColorStop(0, `rgba(255, 255, 255, ${0.78 * absorbBuild})`);
+      cg.addColorStop(0.42, `rgba(255, 117, 143, ${0.58 * absorbBuild})`);
+      cg.addColorStop(0.75, `rgba(255, 209, 102, ${0.32 * absorbBuild})`);
+      cg.addColorStop(1, 'rgba(255, 80, 120, 0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(px, py, coreGlowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crackling DBZ Ki Lightning Bolts around the powering-up Gundam
+      if (absorbBuild > 0.25) {
+        const boltsN = 4;
+        for (let b = 0; b < boltsN; b++) {
+          const seed = Math.floor(time * 24) * 13 + b * 7;
+          const a0 = (seed * 1.9) % (Math.PI * 2);
+          const r0 = 28 + (seed % 18);
+          const r1 = 68 + (seed % 32) * auraS;
+          let lx = px + Math.cos(a0) * r0;
+          let ly = py + Math.sin(a0) * r0 * 1.25;
+          ctx.strokeStyle = b % 2 === 0 ? 'rgba(255, 246, 175, 0.92)' : 'rgba(125, 249, 255, 0.88)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          for (let seg = 1; seg <= 3; seg++) {
+            const frac = seg / 3;
+            const r = r0 + (r1 - r0) * frac;
+            const jitA = a0 + Math.sin(seed * seg * 3.7) * 0.42;
+            lx = px + Math.cos(jitA) * r;
+            ly = py + Math.sin(jitA) * r * 1.25 - frac * 22;
+            ctx.lineTo(lx, ly);
+          }
+          ctx.stroke();
+        }
+      }
+
+      // Chest & hover shock rings
+      for (let rIdx = 0; rIdx < 2; rIdx++) {
+        const rp = ((time * 2.8 + rIdx * 0.5) % 1);
+        ctx.strokeStyle = `rgba(255, 232, 175, ${(1 - rp) * 0.78 * absorbBuild})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(px, player.y + 4, 28 + rp * 62, 10 + rp * 16, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Final convergence starburst right before the Weapon Get screen opens
+    if (t > 0.90) {
+      const fin = (t - 0.90) / 0.10;
+      ctx.fillStyle = `rgba(255, 245, 248, ${fin * 0.9})`;
+      drawStar(ctx, px, py, 4, 46 + fin * 220, 12 + fin * 28);
+    }
+
+    ctx.restore();
+  }
+
+  function drawDbzSpeedLines(ctx, seq, time) {
+    if (!seq) return;
+    const dur = seq.dur || 2.5;
+    const p = Math.max(0, Math.min(1, seq.age / dur));
+    const intensity = Math.min(1, Math.max(0, (p - 0.15) / 0.35));
+    if (intensity <= 0.02) return;
+
+    ctx.save();
+    // Subtle dramatic vignette framing the zoomed-in Gundam
+    const vig = ctx.createRadialGradient(GAME_W * 0.5, GAME_H * 0.5, GAME_H * 0.24, GAME_W * 0.5, GAME_H * 0.5, GAME_W * 0.65);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, `rgba(18, 6, 22, ${0.52 * intensity})`);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, GAME_W, GAME_H);
+
+    // Classic anime radial kinetic speed lines converging inward around center
+    ctx.globalCompositeOperation = 'lighter';
+    const lineCount = 46;
+    const cx = GAME_W * 0.5;
+    const cy = GAME_H * 0.5;
+    for (let i = 0; i < lineCount; i++) {
+      const a = (i / lineCount) * Math.PI * 2 + Math.sin(time * 9 + i) * 0.02;
+      const rInner = 215 + ((i * 37 + Math.floor(time * 28) * 19) % 130);
+      const rOuter = 760;
+      const x0 = cx + Math.cos(a) * rInner;
+      const y0 = cy + Math.sin(a) * rInner;
+      const x1 = cx + Math.cos(a) * rOuter;
+      const y1 = cy + Math.sin(a) * rOuter;
+      ctx.strokeStyle = i % 3 === 0
+        ? `rgba(255, 224, 128, ${0.28 * intensity})`
+        : `rgba(255, 117, 143, ${0.22 * intensity})`;
+      ctx.lineWidth = i % 4 === 0 ? 3.2 : 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   return {
     initAssets,
     getPattern,
     getPortrait: (awakened = false) => (awakened && imgs.heroAwakenedPortrait && imgs.heroAwakenedPortrait.complete) ? imgs.heroAwakenedPortrait : imgs.portrait,
-    getHero: () => imgs.hero,
+    getHero: (awakened = false) => (awakened && imgs.heroAwakened && imgs.heroAwakened.complete) ? imgs.heroAwakened : imgs.hero,
     getBossPortrait: (kind, form = 1) => {
       if (kind === 'astro') return imgs.zakuRedPortrait;
       if (form === 3) return imgs.rx78Form3Portrait || imgs.rx78Portrait;
@@ -3672,6 +4079,8 @@ const Renderer = (() => {
     drawBoss,
     drawProjectile,
     drawExplosions,
+    drawWeaponAbsorb,
+    drawDbzSpeedLines,
     drawReticle,
     drawSuperCutIn,
     drawStar

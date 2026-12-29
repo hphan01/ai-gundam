@@ -26,6 +26,7 @@ rx_f3_port_b64 = b64('rx78_form3_portrait.webp')
 zr_port_b64 = b64('zaku_red_portrait.webp')
 
 hero_sheet_b64 = b64('sheets/hero_sheet.webp')
+hero_aw_sheet_b64 = b64('sheets/hero_awakened_sheet.webp')
 zg_sheet_b64 = b64('sheets/zaku_green_sheet.webp')
 zgold_sheet_b64 = b64('sheets/zaku_gold_sheet.webp')
 zw_sheet_b64 = b64('sheets/zaku_white_sheet.webp')
@@ -181,6 +182,59 @@ html = f"""<!DOCTYPE html>
           </div>
         </div>
       </section>
+
+      <!-- Mega Man Style Weapon Get Overlay -->
+      <section id="weapon-get-screen" class="overlay hidden">
+        <div class="weapon-get-card">
+          <div class="wg-top-bar">
+            <span class="wg-kicker">BOSS CORE ABSORBED • DATA INTEGRATED</span>
+            <span class="wg-chip-tag">WEAPON GET</span>
+          </div>
+          <div class="wg-band">
+            <div class="wg-hero-stage">
+              <div class="wg-hero-halo"></div>
+              <img id="weapon-get-gundam" alt="Gundam absorbing Zaku Comet" />
+              <div class="wg-pedestal"></div>
+            </div>
+            <div class="wg-info">
+              <div class="wg-skill-header">
+                <div class="wg-icon-box" aria-hidden="true">
+                  <svg viewBox="0 0 64 64" width="44" height="44">
+                    <defs>
+                      <linearGradient id="cometFlame" x1="0%" y1="50%" x2="100%" y2="50%">
+                        <stop offset="0%" stop-color="#fff8d6" />
+                        <stop offset="45%" stop-color="#ff758f" />
+                        <stop offset="100%" stop-color="#b91c1c" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M5 36 L22 28 L18 35 L25 40 L7 45 Z" fill="#ffd166" />
+                    <path d="M16 32 L42 18 L57 24 L48 39 L21 44 Z" fill="url(#cometFlame)" stroke="#ffe8a3" stroke-width="2" />
+                    <path d="M40 20 L57 24 L49 36 Z" fill="#fff3c4" />
+                    <path d="M22 26 L30 16 L37 22 Z" fill="#e11d48" stroke="#ffd166" stroke-width="1.5" />
+                    <path d="M24 41 L28 51 L38 42 Z" fill="#e11d48" stroke="#ffd166" stroke-width="1.5" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="wg-you-got">YOU GOT</div>
+                  <div class="wg-skill-name">ZAKU COMET</div>
+                </div>
+              </div>
+              <p class="wg-desc">
+                Absorbed Char's Red Comet thruster data! Launches <b>3× high-speed crimson comet rockets</b> that pierce guards and ignite armored foes.
+              </p>
+              <div class="wg-controls-row">
+                <span><b>Q / 2</b> Switch Weapon</span>
+                <span><b>RMB / K</b> Launch Comet</span>
+                <span><b>AREA 2</b> Gate Unlocked</span>
+              </div>
+            </div>
+          </div>
+          <div class="modal-actions wg-actions">
+            <button id="weapon-get-equip-btn" class="btn-primary wg-equip-btn">Equip Zaku Comet</button>
+            <button id="weapon-get-keep-btn" class="btn-secondary">Keep Katana Wave</button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <!-- Multi-touch Virtual Controls for iPad & iPhone -->
@@ -247,6 +301,7 @@ html = f"""<!DOCTYPE html>
       rx78Form3Portrait: "data:image/webp;base64,{rx_f3_port_b64}",
       zakuRedPortrait: "data:image/webp;base64,{zr_port_b64}",
       heroSheet: "data:image/webp;base64,{hero_sheet_b64}",
+      heroAwakenedSheet: "data:image/webp;base64,{hero_aw_sheet_b64}",
       zakuGreenSheet: "data:image/webp;base64,{zg_sheet_b64}",
       zakuGoldSheet: "data:image/webp;base64,{zgold_sheet_b64}",
       zakuWhiteSheet: "data:image/webp;base64,{zw_sheet_b64}",

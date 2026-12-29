@@ -270,6 +270,22 @@ const AudioSys = (() => {
     chipUnlock() {
       [523, 659, 784, 1046, 1319, 1568].forEach((n, i) => tone(n, n, 0.16, 'triangle', 0.2, i * 0.07));
     },
+    absorbTick(step = 0) {
+      const f = 460 + Math.min(12, step) * 75;
+      tone(f, f * 1.18, 0.08, 'triangle', 0.14);
+      tone(f * 1.5, f * 1.65, 0.06, 'sine', 0.08, 0.015);
+    },
+    weaponGetFanfare() {
+      const seq = [
+        [523, 0.0, 0.14], [659, 0.11, 0.14], [784, 0.22, 0.14],
+        [1046, 0.34, 0.22], [988, 0.52, 0.14], [1046, 0.66, 0.22],
+        [1319, 0.86, 0.28], [1568, 1.12, 0.42]
+      ];
+      seq.forEach(([n, d, dur]) => {
+        tone(n, n, dur, 'triangle', 0.21, d);
+        tone(n / 2, n / 2, dur, 'square', 0.08, d);
+      });
+    },
     stageClear() {
       const seq = [
         [523, 0.0], [659, 0.11], [784, 0.22], [1046, 0.36],
