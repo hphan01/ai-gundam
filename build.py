@@ -87,21 +87,24 @@ html = f"""<!DOCTYPE html>
   <meta property="og:site_name" content="Gundam - DUSTIN OVERRIDE" />
   <meta property="og:title" content="Gundam - DUSTIN OVERRIDE" />
   <meta property="og:description" content="Slash, dash, and trigger Dual Override in Gundam - DUSTIN OVERRIDE, a fast-paced 2D mecha side-scroller with Katana Wave deflect and a 3-stage boss." />
-  <meta property="og:image" content="/assets/og-share.jpg" />
-  <meta property="og:image:secure_url" content="/assets/og-share.jpg" />
+  <meta property="og:image" content="/assets/share-thumbnail.jpg" />
+  <meta property="og:image:url" content="/assets/share-thumbnail.jpg" />
+  <meta property="og:image:secure_url" content="/assets/share-thumbnail.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Gundam - DUSTIN OVERRIDE promotional key art featuring Samurai Gundam, Astray Red Frame Custom, and RX-78-2" />
+  <meta property="og:image:alt" content="Gundam - DUSTIN OVERRIDE key art featuring Samurai Gundam, Awakened Dual Override Gundam, Red Zaku Commander, and RX-78-2" />
   <meta property="og:url" content="/" />
   <link rel="canonical" href="/" />
+  <link rel="image_src" href="/assets/share-thumbnail.jpg" />
+  <meta itemprop="image" content="/assets/share-thumbnail.jpg" />
 
   <!-- Twitter / X Large Image Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Gundam - DUSTIN OVERRIDE" />
   <meta name="twitter:description" content="Slash, dash, and trigger Dual Override in Gundam - DUSTIN OVERRIDE, a fast-paced 2D mecha side-scroller with Katana Wave deflect and a 3-stage boss." />
-  <meta name="twitter:image" content="/assets/og-share.jpg" />
-  <meta name="twitter:image:alt" content="Gundam - DUSTIN OVERRIDE promotional key art featuring Samurai Gundam, Astray Red Frame Custom, and RX-78-2" />
+  <meta name="twitter:image" content="/assets/share-thumbnail.jpg" />
+  <meta name="twitter:image:alt" content="Gundam - DUSTIN OVERRIDE key art featuring Samurai Gundam, Awakened Dual Override Gundam, Red Zaku Commander, and RX-78-2" />
 
   <!-- Structured Data -->
   <script type="application/ld+json">
@@ -113,7 +116,7 @@ html = f"""<!DOCTYPE html>
     "genre": ["Action", "Side-Scroller", "Platformer"],
     "gamePlatform": ["Web Browser", "Mobile Browser"],
     "operatingSystem": "All",
-    "image": "/assets/og-share.jpg",
+    "image": "/assets/share-thumbnail.jpg",
     "offers": {{
       "@type": "Offer",
       "price": "0",

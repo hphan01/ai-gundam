@@ -13,15 +13,23 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const indexPath = path.join(__dirname, 'index.html');
 
+function isLocalHost(host) {
+  return /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?$/i.test(host);
+}
+
 function resolveOrigin(req) {
-  if (process.env.APP_URL) {
-    return process.env.APP_URL.replace(/\/+$/, '');
-  }
   const rawHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
-  const rawProto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim().toLowerCase();
-  const proto = rawProto === 'http' ? 'http' : 'https';
   const host = /^[a-z0-9.-]+(?::\d+)?$/i.test(rawHost) ? rawHost : '';
-  return host ? `${proto}://${host}` : '';
+  if (host && !isLocalHost(host)) {
+    const rawProto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim().toLowerCase();
+    const proto = rawProto === 'http' && !/run\.app$/i.test(host) ? 'http' : 'https';
+    return `${proto}://${host}`;
+  }
+  const envUrl = process.env.SHARED_APP_URL || process.env.APP_URL || '';
+  if (envUrl) {
+    return envUrl.replace(/\/+$/, '');
+  }
+  return host ? `http://${host}` : '';
 }
 
 function sendIndexWithMeta(req, res) {
@@ -31,6 +39,9 @@ function sendIndexWithMeta(req, res) {
   }
   let html = fs.readFileSync(indexPath, 'utf8');
   html = html
+    .replaceAll('content="/assets/share-thumbnail.jpg"', `content="${origin}/assets/share-thumbnail.jpg"`)
+    .replaceAll('href="/assets/share-thumbnail.jpg"', `href="${origin}/assets/share-thumbnail.jpg"`)
+    .replaceAll('"image": "/assets/share-thumbnail.jpg"', `"image": "${origin}/assets/share-thumbnail.jpg"`)
     .replaceAll('content="/assets/og-share.jpg"', `content="${origin}/assets/og-share.jpg"`)
     .replaceAll('"image": "/assets/og-share.jpg"', `"image": "${origin}/assets/og-share.jpg"`)
     .replace('<meta property="og:url" content="/" />', `<meta property="og:url" content="${origin}/" />`)
@@ -63,6 +74,13 @@ app.get('/manifest.webmanifest', (_req, res) => {
       { src: '/assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
     ]
   });
+});
+
+// Explicit social share thumbnail routes with public caching & CORS headers
+app.get(['/assets/share-thumbnail.jpg', '/assets/og-share.jpg', '/share-thumbnail.jpg'], (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.type('image/jpeg').sendFile(path.join(__dirname, 'assets', 'share-thumbnail.jpg'));
 });
 
 // Serve static assets referenced from the repository (index.html is self-contained)
