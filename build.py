@@ -53,6 +53,8 @@ rx78_dmg_sheet_b64 = b64('sheets/rx78_damaged_sheet.webp')
 bg1_b64 = b64('bg_area1.webp')
 bg2_b64 = b64('bg_area2.webp')
 bg3_b64 = b64('bg_area3.webp')
+fav32_b64 = b64('favicon-32x32.png')
+fav64_b64 = b64('favicon-64x64.png')
 
 css = (src / 'style.css').read_text(encoding='utf-8')
 audio_js = (src / 'audio.js').read_text(encoding='utf-8')
@@ -69,10 +71,55 @@ html = f"""<!DOCTYPE html>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="DUSTIN OVERRIDE" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#0d1624" />
+  <meta name="theme-color" content="#0b172a" />
   <title>Gundam - DUSTIN OVERRIDE</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2310203a'/%3E%3Cpath d='M32 34 L8 14 L18 28 L32 42 L46 28 L56 14 Z' fill='%23ffd166' stroke='%23e63946' stroke-width='2'/%3E%3Crect x='26' y='16' width='12' height='12' rx='2' fill='%23e63946'/%3E%3C/svg%3E" />
-  <meta name="description" content="Gundam - DUSTIN OVERRIDE: A fast-paced 2D Gundam action side-scroller with Charge Shot, Katana Wave deflect, Override mode, Custom Chips, and a 3-stage evolving final boss." />
+  <meta name="description" content="Slash, dash, and trigger Dual Override in Gundam - DUSTIN OVERRIDE, a fast-paced 2D mecha side-scroller with Katana Wave deflect and a 3-stage boss." />
+
+  <!-- Favicons & App Icons -->
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,{fav32_b64}" />
+  <link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,{fav64_b64}" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+  <!-- OpenGraph Social Share Card -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Gundam - DUSTIN OVERRIDE" />
+  <meta property="og:title" content="Gundam - DUSTIN OVERRIDE" />
+  <meta property="og:description" content="Slash, dash, and trigger Dual Override in Gundam - DUSTIN OVERRIDE, a fast-paced 2D mecha side-scroller with Katana Wave deflect and a 3-stage boss." />
+  <meta property="og:image" content="/assets/og-share.jpg" />
+  <meta property="og:image:secure_url" content="/assets/og-share.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Gundam - DUSTIN OVERRIDE promotional key art featuring Samurai Gundam, Astray Red Frame Custom, and RX-78-2" />
+  <meta property="og:url" content="/" />
+  <link rel="canonical" href="/" />
+
+  <!-- Twitter / X Large Image Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Gundam - DUSTIN OVERRIDE" />
+  <meta name="twitter:description" content="Slash, dash, and trigger Dual Override in Gundam - DUSTIN OVERRIDE, a fast-paced 2D mecha side-scroller with Katana Wave deflect and a 3-stage boss." />
+  <meta name="twitter:image" content="/assets/og-share.jpg" />
+  <meta name="twitter:image:alt" content="Gundam - DUSTIN OVERRIDE promotional key art featuring Samurai Gundam, Astray Red Frame Custom, and RX-78-2" />
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+  {{
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Gundam - DUSTIN OVERRIDE",
+    "description": "A fast-paced 2D Gundam action side-scroller with Charge Shot, Katana Wave deflect, Dual Override mode, Custom Chips, and a 3-stage evolving final boss.",
+    "genre": ["Action", "Side-Scroller", "Platformer"],
+    "gamePlatform": ["Web Browser", "Mobile Browser"],
+    "operatingSystem": "All",
+    "image": "/assets/og-share.jpg",
+    "offers": {{
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }}
+  }}
+  </script>
   <style>
 {css}
   </style>
