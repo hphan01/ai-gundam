@@ -968,6 +968,8 @@ const Game = (() => {
     } else {
       boss = {
         kind: 'twinkle',
+        form: 1,
+        maxForms: 3,
         name: 'RX-78-2 GUNDAM',
         x: 6040,
         y: FLOOR_Y,
@@ -975,8 +977,8 @@ const Game = (() => {
         vy: 0,
         dir: -1,
         grounded: true,
-        hp: 680,
-        maxHp: 680,
+        hp: 520,
+        maxHp: 520,
         w: 132,
         h: 168,
         phase: 1,
@@ -984,7 +986,21 @@ const Game = (() => {
         shieldUp: false,
         shieldTimer: 0,
         dashTimer: 0,
+        dashCount: 0,
+        dashStepTimer: 0,
         slashTimer: 0,
+        slamPending: false,
+        transformTimer: 0,
+        transformTarget: 0,
+        recoil: 0,
+        cannonGlow: 0,
+        stunTimer: 0,
+        telegraphs: [],
+        trails: [],
+        funnels: [],
+        funnelMode: 'orbit',
+        funnelTimer: 0,
+        spiralAngle: 0,
         state: 'intro',
         stateTimer: 1.6,
         attackIdx: 0,
@@ -1571,7 +1587,7 @@ const Game = (() => {
       // Deflect enemy bullets inside Katana arc toward cursor direction!
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const pr = projectiles[i];
-        if (pr.owner === 'enemy') {
+        if (pr && !pr.dead && pr.owner === 'enemy' && pr.kind !== 'judgmentPillar' && pr.kind !== 'railBeam' && pr.kind !== 'floorWave') {
           const d = Math.hypot(pr.x - cx, pr.y - cy);
           const inArc = d <= reach + pr.r && (d < 46 || Math.abs(angleDiff(Math.atan2(pr.y - cy, pr.x - cx), sAng)) <= halfArc);
           if (inArc) {
@@ -1694,17 +1710,96 @@ const Game = (() => {
     }
   }
 
+  function transformBoss(nextForm) {
+    if (!boss) return;
+    boss.state = 'transforming';
+    boss.transformTarget = nextForm;
+    boss.transformTimer = nextForm === 3 ? 2.2 : 1.9;
+    boss.stateTimer = boss.transformTimer;
+    boss.shieldUp = false;
+    boss.shieldTimer = 0;
+    boss.dashTimer = 0;
+    boss.dashCount = 0;
+    boss.slashTimer = 0;
+    boss.slamPending = false;
+    boss.cannonGlow = 0;
+    boss.recoil = 0;
+    boss.stunTimer = 0;
+    boss.vx = 0;
+    boss.vy = 0;
+    boss.telegraphs = [];
+    boss.trails = [];
+    boss.hitFlash = 0;
+
+    // Mark enemy projectiles dead instead of splicing mid-loop (transformBoss can be called inside updateProjectiles)
+    for (let i = 0; i < projectiles.length; i++) {
+      const pr = projectiles[i];
+      if (pr && pr.owner === 'enemy') {
+        pr.dead = true;
+        pr.life = 0;
+      }
+    }
+
+    const shards = nextForm === 3
+      ? ['#1e1b1d', '#eab308', '#dc2626', '#fef3c7', '#475569']
+      : ['#64748b', '#eab308', '#f59e0b', '#cbd5e1', '#1e293b'];
+    spawnMechExplosion(boss.x, boss.y - boss.h * 0.55, 1.35, shards);
+    AudioSys.sfx.bossExplode();
+    AudioSys.sfx.overrideOn();
+    shake = 22;
+    flashAlpha = 0.55;
+    flashColor = nextForm === 3 ? '#ffe08a' : '#ffcf70';
+    slowMo = 0.35;
+
+    // Fair mid-fight recovery reward for defeating each stage
+    if (nextForm === 2) {
+      player.hp = Math.min(player.maxHp, player.hp + 25);
+      player.weaponEnergy = player.maxWeaponEnergy;
+      addPopup(player.x, player.y - 108, '+25 HP · ENERGY FULL', '#4ade80', 17);
+      superCutIn = {
+        kind: 'boss',
+        bossKind: 'twinkle',
+        bossArt: 'rx78Form2',
+        kicker: 'STAGE II EVOLUTION // HEAVY ARMOR',
+        title: 'RX-78-FA FULL ARMOR',
+        life: 1.55,
+        age: 0
+      };
+    } else {
+      player.hp = Math.min(player.maxHp, player.hp + 35);
+      player.overrideGauge = Math.min(100, player.overrideGauge + 40);
+      addPopup(player.x, player.y - 108, '+35 HP · +40 OVERRIDE', '#ffd166', 17);
+      superCutIn = {
+        kind: 'boss',
+        bossKind: 'twinkle',
+        bossArt: 'rx78Form3',
+        kicker: 'FINAL AWAKENING // OVERDRIVE',
+        title: 'RX-78-EX SERAPHIM',
+        life: 1.75,
+        age: 0
+      };
+    }
+    addPopup(boss.x, boss.y - boss.h - 24, `STAGE ${nextForm === 2 ? 'II' : 'III'} EVOLUTION!`, nextForm === 3 ? '#ff5964' : '#ffd166', 24);
+  }
+
   function hitBoss(dmg, guardBreak, isAstroWeakness = false) {
-    if (!boss || boss.state === 'dying') return;
+    if (!boss || boss.state === 'dying' || boss.state === 'transforming') return;
     if (boss.shieldUp) {
       if (guardBreak) {
         boss.shieldUp = false;
         boss.shieldTimer = 0;
         AudioSys.sfx.guardBreak();
         addBurst(boss.x + boss.dir * 38, boss.y - 58, ['#ffd166', '#ff5964', '#ffffff'], 18, 280);
-        addPopup(boss.x, boss.y - 128, 'SHIELD BREAK!', '#ffd166', 19);
-        shake = Math.max(shake, 8);
-        hitstop = 0.045;
+        if (boss.form === 2) {
+          boss.stunTimer = 0.8;
+          boss.state = 'think';
+          boss.stateTimer = 0.9;
+          addPopup(boss.x, boss.y - 148, 'ARMOR STUN!', '#ffd166', 20);
+        } else {
+          addPopup(boss.x, boss.y - 128, 'SHIELD BREAK!', '#ffd166', 19);
+        }
+        shake = Math.max(shake, 10);
+        hitstop = 0.05;
       } else {
         AudioSys.sfx.deflect();
         addParticles(boss.x + boss.dir * 38, boss.y - 58, 7, '#ffd166', 180, 3.5, 0.22, 0);
@@ -1723,8 +1818,8 @@ const Game = (() => {
       addPopup(boss.x, boss.y - 108, 'WEAK!', '#93c5fd', 15);
     }
 
-    // Trigger Phase 2 OVERRIDE at 50% HP just like Dual Override!
-    if (boss.phase === 1 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.5) {
+    // Trigger Phase 2 OVERRIDE at 50% HP on mid-boss and Form 1; Form 3 enrages under 42%
+    if (boss.phase === 1 && boss.hp > 0 && ((boss.kind === 'astro' || boss.form === 1) && boss.hp <= boss.maxHp * 0.5)) {
       boss.phase = 2;
       boss.overrideActive = true;
       boss.orbCount = boss.kind === 'astro' ? 5 : 0;
@@ -1735,27 +1830,48 @@ const Game = (() => {
       hitstop = 0.14;
       addPopup(boss.x, boss.y - 122, 'BOSS OVERRIDE!', '#ff5964', 22);
       addBurst(boss.x, boss.y - 50, ['#ff5964', '#ffd166', '#ffffff'], 26, 360);
+    } else if (boss.form === 3 && boss.phase === 1 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.42) {
+      boss.phase = 2;
+      shake = 16;
+      flashAlpha = 0.4;
+      flashColor = '#ff3b5c';
+      AudioSys.sfx.overrideOn();
+      hitstop = 0.12;
+      addPopup(boss.x, boss.y - 165, 'SERAPHIM ENRAGED!!', '#ff4d6d', 24);
+      addBurst(boss.x, boss.y - 110, ['#ff4d6d', '#ffd166', '#ffffff'], 34, 420);
     }
 
     if (boss.hp <= 0) {
-      defeatBoss();
+      if (boss.kind === 'twinkle' && (boss.form || 1) < 3) {
+        transformBoss((boss.form || 1) + 1);
+      } else {
+        defeatBoss();
+      }
     }
   }
 
   function defeatBoss() {
     boss.state = 'dying';
     const defeatedKind = boss.kind;
+    const defeatedForm = boss.form || 1;
     defeatedBosses.add(defeatedKind);
     AudioSys.sfx.bossExplode();
-    shake = 22;
-    slowMo = 0.7;
+    shake = defeatedForm === 3 ? 28 : 22;
+    slowMo = defeatedForm === 3 ? 0.95 : 0.7;
     const bShards = defeatedKind === 'astro'
       ? ['#b91c1c', '#ef4444', '#eab308', '#475569']
-      : ['#f1f5f9', '#1d4ed8', '#dc2626', '#eab308', '#475569'];
-    spawnMechExplosion(boss.x, boss.y - boss.h * 0.5, 1.65, bShards);
-    spawnMechExplosion(boss.x - 42, boss.y - boss.h * 0.35, 1.1, bShards);
-    spawnMechExplosion(boss.x + 42, boss.y - boss.h * 0.65, 1.1, bShards);
-    addScore(defeatedKind === 'twinkle' ? 5000 : 2500, boss.x, boss.y - 80, true);
+      : (defeatedForm === 3
+        ? ['#1e1b1d', '#eab308', '#dc2626', '#fef3c7', '#64748b']
+        : ['#f1f5f9', '#1d4ed8', '#dc2626', '#eab308', '#475569']);
+    spawnMechExplosion(boss.x, boss.y - boss.h * 0.5, defeatedForm === 3 ? 1.9 : 1.65, bShards);
+    spawnMechExplosion(boss.x - 48, boss.y - boss.h * 0.35, 1.2, bShards);
+    spawnMechExplosion(boss.x + 48, boss.y - boss.h * 0.65, 1.2, bShards);
+    if (defeatedForm === 3) {
+      spawnMechExplosion(boss.x, boss.y - boss.h * 0.85, 1.35, bShards);
+      flashAlpha = 0.78;
+      flashColor = '#fff4d4';
+    }
+    addScore(defeatedKind === 'twinkle' ? 10000 : 2500, boss.x, boss.y - 80, true);
 
     if (defeatedKind === 'astro') {
       // Unlock ASTRO METEOR Special Weapon Chip & open gate to Area 2!
@@ -1775,8 +1891,8 @@ const Game = (() => {
       AudioSys.sfx.chargeStop();
       AudioSys.stopMusic();
       AudioSys.sfx.stageClear();
-      victoryTimer = 2.6;
-      addPopup(player.x, player.y - 125, 'MISSION CLEAR!!', '#ffd166', 28);
+      victoryTimer = 2.8;
+      addPopup(player.x, player.y - 125, 'SERAPHIM VANQUISHED!!', '#ffd166', 28);
     }
   }
 
@@ -1955,102 +2071,458 @@ const Game = (() => {
         boss.stateTimer = boss.overrideActive ? 1.35 : 1.85;
       }
     } else {
-      // RX-78-2 GUNDAM: Shield Guard, Crimson Beam Saber Dash Slash, & Hyper-Beam Starburst!
-      if (boss.slashTimer > 0) boss.slashTimer -= dt;
-      if (boss.dashTimer > 0) {
-        boss.dashTimer -= dt;
-        boss.x = Math.max(boss.arenaLeft + 48, Math.min(boss.arenaRight - 48, boss.x + boss.dashDir * 560 * dt));
-      }
-      if (boss.shieldUp) {
-        boss.shieldTimer -= dt;
-        if (boss.shieldTimer <= 0) boss.shieldUp = false;
-      }
-      if (!boss.grounded) {
-        boss.vy = Math.min(MAX_FALL, boss.vy + GRAVITY * 0.9 * dt);
-        boss.x += boss.vx * dt;
-        boss.y += boss.vy * dt;
-        boss.x = Math.max(boss.arenaLeft + 44, Math.min(boss.arenaRight - 44, boss.x));
-        if (boss.y >= FLOOR_Y) {
-          boss.y = FLOOR_Y;
-          boss.vy = 0;
-          boss.vx = 0;
-          boss.grounded = true;
-          AudioSys.sfx.land();
-          addParticles(boss.x, boss.y - 4, 8, '#ffd166', 140, 4, 0.25, 0);
+      // Decay visual timers, trails, and telegraphs across all 3 forms
+      if (boss.recoil > 0) boss.recoil = Math.max(0, boss.recoil - dt * 4.5);
+      if (boss.cannonGlow > 0) boss.cannonGlow = Math.max(0, boss.cannonGlow - dt * 1.4);
+      if (boss.stunTimer > 0) boss.stunTimer = Math.max(0, boss.stunTimer - dt);
+      if (boss.slashTimer > 0) boss.slashTimer = Math.max(0, boss.slashTimer - dt);
+      if (boss.trails && boss.trails.length) {
+        for (let i = boss.trails.length - 1; i >= 0; i--) {
+          boss.trails[i].alpha -= dt * 3.1;
+          if (boss.trails[i].alpha <= 0) boss.trails.splice(i, 1);
         }
       }
 
-      if (boss.state === 'intro' && boss.stateTimer <= 0) {
-        boss.state = 'think';
-        boss.stateTimer = 0.7;
-      } else if (boss.state === 'think' && boss.stateTimer <= 0 && boss.grounded) {
-        const atk = boss.attackIdx % 3;
-        boss.attackIdx++;
-        if (atk === 0) {
-          // Signature Dual Override splitting firework rockets (split into 8 directions!)
-          const shots = boss.overrideActive ? 2 : 1;
-          for (let s = 0; s < shots; s++) {
-            const ang = Math.atan2((player.y - 60) - (boss.y - 56), player.x - boss.x) + (s - (shots - 1) / 2) * 0.28;
+      // Tick arena telegraphs and fire their payloads!
+      if (boss.telegraphs && boss.telegraphs.length) {
+        for (let i = boss.telegraphs.length - 1; i >= 0; i--) {
+          const tg = boss.telegraphs[i];
+          tg.timer -= dt;
+          if (tg.kind === 'funnelSight' && tg.funnel && boss.funnels) {
+            tg.x1 = tg.funnel.x;
+            tg.y1 = tg.funnel.y;
+          }
+          if (tg.timer <= 0) {
+            if (tg.kind === 'railLine') {
+              const bDir = tg.x2 >= tg.x1 ? 1 : -1;
+              projectiles.push({
+                owner: 'enemy', kind: 'railBeam',
+                x: boss.x + bDir * 44, y: tg.y,
+                vx: bDir * 1080, vy: 0,
+                r: 18, dmg: 18, life: 1.4
+              });
+              boss.recoil = 1.0;
+              boss.cannonGlow = 1.0;
+              shake = Math.max(shake, 9);
+              AudioSys.sfx.chargeShot(2);
+            } else if (tg.kind === 'pillarWarn') {
+              projectiles.push({
+                owner: 'enemy', kind: 'judgmentPillar',
+                x: tg.x, y: FLOOR_Y,
+                vx: 0, vy: 0,
+                w: tg.w || 54, r: 26, dmg: 18, pierce: true, life: 0.42
+              });
+              shake = Math.max(shake, 8);
+              AudioSys.sfx.fireworkPop();
+              addParticles(tg.x, FLOOR_Y - 12, 10, '#fde68a', 260, 4.5, 0.35, 160);
+            } else if (tg.kind === 'funnelSight') {
+              const ang = Math.atan2(tg.y2 - tg.y1, tg.x2 - tg.x1);
+              projectiles.push({
+                owner: 'enemy', kind: 'funnelShot',
+                x: tg.x1, y: tg.y1,
+                vx: Math.cos(ang) * 690, vy: Math.sin(ang) * 690,
+                r: 9, dmg: 12, life: 1.9
+              });
+              if (tg.funnel) tg.funnel.firing = 0.18;
+              AudioSys.sfx.shoot(true);
+            }
+            boss.telegraphs.splice(i, 1);
+          }
+        }
+      }
+
+      // ===== TRANSFORMATION CINEMATIC SEQUENCE =====
+      if (boss.state === 'transforming') {
+        boss.transformTimer -= dt;
+        const targetMaxHp = boss.transformTarget === 3 ? 860 : 680;
+        const dur = boss.transformTarget === 3 ? 2.2 : 1.9;
+        const prog = Math.max(0, Math.min(1, 1 - boss.transformTimer / dur));
+        boss.hp = Math.round(targetMaxHp * prog);
+        boss.maxHp = targetMaxHp;
+        if (Math.random() < 0.72) {
+          addParticles(
+            boss.x + (Math.random() - 0.5) * 110,
+            boss.y - 60 - Math.random() * 140,
+            2, boss.transformTarget === 3 ? '#ff5964' : '#ffd166', 240, 4.5, 0.32, -80
+          );
+        }
+        if (boss.transformTarget === 3) {
+          boss.y += (340 - boss.y) * Math.min(1, dt * 2.5);
+          boss.grounded = false;
+        }
+        if (boss.transformTimer <= 0) {
+          const nf = boss.transformTarget;
+          boss.form = nf;
+          boss.transformTarget = 0;
+          boss.phase = 1;
+          boss.attackIdx = 0;
+          boss.hp = targetMaxHp;
+          boss.maxHp = targetMaxHp;
+          if (nf === 2) {
+            boss.name = 'RX-78-FA FULL ARMOR';
+            boss.w = 154;
+            boss.h = 196;
+            boss.y = FLOOR_Y;
+            boss.grounded = true;
+            boss.overrideActive = false;
+          } else {
+            boss.name = 'RX-78-EX SERAPHIM';
+            boss.w = 162;
+            boss.h = 218;
+            boss.y = 330;
+            boss.grounded = false;
+            boss.overrideActive = true;
+            boss.funnelMode = 'orbit';
+            boss.funnelTimer = 0;
+            boss.funnels = [];
+            for (let f = 0; f < 6; f++) {
+              boss.funnels.push({
+                x: boss.x + Math.cos((f / 6) * Math.PI * 2) * 135,
+                y: boss.y - 110 + Math.sin((f / 6) * Math.PI * 2) * 85,
+                tx: boss.x,
+                ty: boss.y - 110,
+                angle: 0,
+                firing: 0
+              });
+            }
+          }
+          boss.state = 'think';
+          boss.stateTimer = 0.85;
+          activeBossBanner = { name: boss.name, timer: 1.6 };
+          addBurst(boss.x, boss.y - boss.h * 0.55, nf === 3 ? ['#ff4d6d', '#ffd166', '#ffffff'] : ['#ffd166', '#f59e0b', '#ffffff'], 32, 420);
+          shake = 18;
+        }
+        return;
+      }
+
+      const form = boss.form || 1;
+      if (form === 1) {
+        // ===== STAGE 1: RX-78-2 GUNDAM (Classic Vanguard) =====
+        if (boss.dashTimer > 0) {
+          boss.dashTimer -= dt;
+          boss.x = Math.max(boss.arenaLeft + 48, Math.min(boss.arenaRight - 48, boss.x + boss.dashDir * 560 * dt));
+        }
+        if (boss.shieldUp) {
+          boss.shieldTimer -= dt;
+          if (boss.shieldTimer <= 0) boss.shieldUp = false;
+        }
+        if (!boss.grounded) {
+          boss.vy = Math.min(MAX_FALL, boss.vy + GRAVITY * 0.9 * dt);
+          boss.x += boss.vx * dt;
+          boss.y += boss.vy * dt;
+          boss.x = Math.max(boss.arenaLeft + 44, Math.min(boss.arenaRight - 44, boss.x));
+          if (boss.y >= FLOOR_Y) {
+            boss.y = FLOOR_Y;
+            boss.vy = 0;
+            boss.vx = 0;
+            boss.grounded = true;
+            AudioSys.sfx.land();
+            addParticles(boss.x, boss.y - 4, 8, '#ffd166', 140, 4, 0.25, 0);
+          }
+        }
+
+        if (boss.state === 'intro' && boss.stateTimer <= 0) {
+          boss.state = 'think';
+          boss.stateTimer = 0.7;
+        } else if (boss.state === 'think' && boss.stateTimer <= 0 && boss.grounded) {
+          const atk = boss.attackIdx % 3;
+          boss.attackIdx++;
+          if (atk === 0) {
+            const shots = boss.overrideActive ? 2 : 1;
+            for (let s = 0; s < shots; s++) {
+              const ang = Math.atan2((player.y - 60) - (boss.y - 56), player.x - boss.x) + (s - (shots - 1) / 2) * 0.28;
+              projectiles.push({
+                owner: 'enemy', kind: 'firework',
+                x: boss.x + boss.dir * 38, y: boss.y - 56,
+                vx: Math.cos(ang) * 410, vy: Math.sin(ang) * 410,
+                r: 12, dmg: 14, splitTimer: 0.62, life: 2.0
+              });
+            }
+            AudioSys.sfx.fireworkPop();
+            boss.stateTimer = boss.overrideActive ? 0.95 : 1.35;
+          } else if (atk === 1) {
+            boss.shieldUp = true;
+            boss.shieldTimer = 1.05;
+            boss.dashDir = boss.dir;
+            boss.dashTimer = 0.36;
+            boss.slashTimer = 0.3;
+            AudioSys.sfx.katana(boss.overrideActive);
             projectiles.push({
               owner: 'enemy', kind: 'firework',
-              x: boss.x + boss.dir * 38, y: boss.y - 56,
-              vx: Math.cos(ang) * 410, vy: Math.sin(ang) * 410,
-              r: 12, dmg: 14, splitTimer: 0.62, life: 2.0
+              x: boss.x + boss.dir * 42, y: boss.y - 54,
+              vx: boss.dir * (boss.overrideActive ? 500 : 410), vy: 0,
+              r: 12, dmg: 14, splitTimer: 0.72, life: 1.9
             });
+            boss.stateTimer = boss.overrideActive ? 1.0 : 1.35;
+          } else {
+            const n = boss.overrideActive ? 3 : 2;
+            for (let i = 0; i < n; i++) {
+              projectiles.push({
+                owner: 'enemy', kind: 'firework',
+                x: boss.x + boss.dir * 36,
+                y: boss.y - 42 - i * 38,
+                vx: boss.dir * (430 + i * 35),
+                vy: -40 + i * 18,
+                r: 11, dmg: 14, splitTimer: 0.72 + i * 0.12, life: 2.2
+              });
+            }
+            AudioSys.sfx.fireworkPop();
+            boss.stateTimer = boss.overrideActive ? 1.05 : 1.5;
           }
-          AudioSys.sfx.fireworkPop();
-          boss.stateTimer = boss.overrideActive ? 0.95 : 1.35;
-        } else if (atk === 1) {
-          // Iconic RX-78-2 Shield Guard + Crimson Beam Saber Dash Slash!
-          boss.shieldUp = true;
-          boss.shieldTimer = 1.05;
-          boss.dashDir = boss.dir;
-          boss.dashTimer = 0.36;
-          boss.slashTimer = 0.3;
-          AudioSys.sfx.katana(boss.overrideActive);
-          projectiles.push({
-            owner: 'enemy', kind: 'firework',
-            x: boss.x + boss.dir * 42, y: boss.y - 54,
-            vx: boss.dir * (boss.overrideActive ? 500 : 410), vy: 0,
-            r: 12, dmg: 14, splitTimer: 0.72, life: 1.9
-          });
-          boss.stateTimer = boss.overrideActive ? 1.0 : 1.35;
+        }
+      } else if (form === 2) {
+        // ===== STAGE 2: RX-78-FA FULL ARMOR (Heavy Artillery Juggernaut) =====
+        if (boss.dashTimer > 0) {
+          boss.dashTimer -= dt;
+          boss.x = Math.max(boss.arenaLeft + 68, Math.min(boss.arenaRight - 68, boss.x + boss.dashDir * 290 * dt));
+        }
+        if (boss.shieldUp) {
+          boss.shieldTimer -= dt;
+          if (boss.shieldTimer <= 0) boss.shieldUp = false;
+        }
+        if (!boss.grounded) {
+          boss.vy = Math.min(MAX_FALL, boss.vy + GRAVITY * 1.02 * dt);
+          boss.x += boss.vx * dt;
+          boss.y += boss.vy * dt;
+          boss.x = Math.max(boss.arenaLeft + 68, Math.min(boss.arenaRight - 68, boss.x));
+          if (boss.y >= FLOOR_Y) {
+            boss.y = FLOOR_Y;
+            boss.vy = 0;
+            boss.vx = 0;
+            boss.grounded = true;
+            if (boss.slamPending) {
+              boss.slamPending = false;
+              shake = 18;
+              AudioSys.sfx.bossExplode();
+              addBurst(boss.x, FLOOR_Y - 10, ['#f97316', '#fde68a', '#ffffff'], 24, 320);
+              for (const wDir of [-1, 1]) {
+                projectiles.push({
+                  owner: 'enemy', kind: 'floorWave',
+                  x: boss.x + wDir * 44, y: FLOOR_Y - 10,
+                  vx: wDir * 440, vy: 0,
+                  r: 24, dmg: 16, pierce: true, life: 2.2
+                });
+              }
+            }
+          }
+        }
+
+        if (boss.state === 'think' && boss.stateTimer <= 0 && boss.grounded && boss.stunTimer <= 0) {
+          const atk = boss.attackIdx % 4;
+          boss.attackIdx++;
+          if (atk === 0) {
+            // Twin Shoulder Rail Beams with staggered laser-sight telegraphs!
+            boss.cannonGlow = 1.0;
+            const bDir = boss.dir;
+            const xEnd = bDir > 0 ? boss.arenaRight + 60 : boss.arenaLeft - 60;
+            const yA = Math.max(260, Math.min(FLOOR_Y - 38, player.y - 46));
+            const yB = Math.max(230, Math.min(FLOOR_Y - 115, yA - 92));
+            boss.telegraphs.push(
+              { kind: 'railLine', x1: boss.x + bDir * 40, x2: xEnd, y: yA, timer: 0.72, max: 0.72 },
+              { kind: 'railLine', x1: boss.x + bDir * 40, x2: xEnd, y: yB, timer: 1.06, max: 1.06 }
+            );
+            AudioSys.sfx.astro();
+            boss.stateTimer = 1.65;
+          } else if (atk === 1) {
+            // Homing Forearm Missile Salvo (6 arcing micro-missiles, deflectable!)
+            for (let m = 0; m < 6; m++) {
+              const ang = -Math.PI * 0.5 + (m - 2.5) * 0.28 + boss.dir * 0.2;
+              projectiles.push({
+                owner: 'enemy', kind: 'missile', homingEnemy: true,
+                x: boss.x + boss.dir * 38, y: boss.y - 122,
+                vx: Math.cos(ang) * 320, vy: Math.sin(ang) * 320 - 60,
+                r: 10, dmg: 13, life: 2.35
+              });
+            }
+            AudioSys.sfx.fireworkPop();
+            boss.recoil = 0.8;
+            boss.stateTimer = 1.55;
+          } else if (atk === 2) {
+            // Thruster Mortar Ground Slam -> rolling molten floor shockwaves!
+            const targetX = Math.max(boss.arenaLeft + 100, Math.min(boss.arenaRight - 100, player.x));
+            boss.grounded = false;
+            boss.slamPending = true;
+            boss.vy = -780;
+            boss.vx = Math.max(-440, Math.min(440, (targetX - boss.x) * 1.15));
+            AudioSys.sfx.slide();
+            boss.stateTimer = 1.75;
+          } else {
+            // Fortress Guard advance + heavy cannon burst (guard-breaking stuns!)
+            boss.shieldUp = true;
+            boss.shieldTimer = 1.45;
+            boss.dashDir = boss.dir;
+            boss.dashTimer = 0.85;
+            for (let i = 0; i < 3; i++) {
+              projectiles.push({
+                owner: 'enemy', kind: 'orb',
+                x: boss.x + boss.dir * 52, y: boss.y - 96 - (i - 1) * 26,
+                vx: boss.dir * (430 + i * 30), vy: (i - 1) * 55,
+                r: 10, dmg: 13, color: '#fbbf24', life: 2.1
+              });
+            }
+            AudioSys.sfx.shoot(true);
+            boss.stateTimer = 1.6;
+          }
+        }
+      } else {
+        // ===== STAGE 3: RX-78-EX SERAPHIM (Winged Final Form + 6 Funnels) =====
+        const enraged = boss.hp / boss.maxHp <= 0.42;
+        if (boss.funnelTimer > 0) {
+          boss.funnelTimer -= dt;
+          if (boss.funnelTimer <= 0) boss.funnelMode = 'orbit';
+        }
+
+        // Update 6 floating Funnel Bits
+        if (boss.funnels && boss.funnels.length) {
+          for (let f = 0; f < boss.funnels.length; f++) {
+            const fn = boss.funnels[f];
+            if (fn.firing > 0) fn.firing = Math.max(0, fn.firing - dt);
+            if (boss.funnelMode === 'orbit') {
+              const a = worldTime * (enraged ? 2.6 : 1.7) + (f / boss.funnels.length) * Math.PI * 2;
+              fn.tx = boss.x + Math.cos(a) * 145;
+              fn.ty = boss.y - 122 + Math.sin(a) * 82;
+              fn.angle = Math.atan2(player.y - 46 - fn.y, player.x - fn.x);
+            }
+            fn.x += (fn.tx - fn.x) * Math.min(1, dt * 6.5);
+            fn.y += (fn.ty - fn.y) * Math.min(1, dt * 6.5);
+            if (boss.funnelMode === 'attack') {
+              fn.angle = Math.atan2(player.y - 46 - fn.y, player.x - fn.x);
+            }
+          }
+        }
+
+        // Hover flight motion when not mid-warp-slash
+        if (boss.dashTimer > 0) {
+          boss.dashTimer -= dt;
+          if (Math.random() < 0.72) {
+            boss.trails.push({ x: boss.x, y: boss.y, dir: boss.dir, alpha: 0.9 });
+          }
+          boss.x = Math.max(boss.arenaLeft + 74, Math.min(boss.arenaRight - 74, boss.x + boss.dashDir * (enraged ? 860 : 720) * dt));
         } else {
-          // Phase 2 Override Supernova Barrage / Phase 1 twin horizontal fireworks
-          const n = boss.overrideActive ? 3 : 2;
-          for (let i = 0; i < n; i++) {
+          const midX = (boss.arenaLeft + boss.arenaRight) * 0.5;
+          const hoverTx = midX + Math.sin(worldTime * (enraged ? 1.4 : 0.9)) * 280;
+          const hoverTy = 325 + Math.sin(worldTime * 1.65) * 58;
+          boss.x += (hoverTx - boss.x) * Math.min(1, dt * 2.2);
+          boss.y += (hoverTy - boss.y) * Math.min(1, dt * 2.2);
+        }
+
+        // Multi-warp slash chain continuation
+        if (boss.dashCount > 0) {
+          boss.dashStepTimer -= dt;
+          if (boss.dashStepTimer <= 0) {
+            boss.dashCount--;
+            boss.trails.push({ x: boss.x, y: boss.y, dir: boss.dir, alpha: 0.95 });
+            const side = player.x > (boss.arenaLeft + boss.arenaRight) * 0.5 ? -1 : 1;
+            boss.x = Math.max(boss.arenaLeft + 88, Math.min(boss.arenaRight - 88, player.x + side * 240));
+            boss.y = Math.max(270, Math.min(FLOOR_Y - 12, player.y + 4));
+            boss.dir = player.x >= boss.x ? 1 : -1;
+            boss.dashDir = boss.dir;
+            boss.dashTimer = 0.28;
+            boss.slashTimer = 0.32;
+            boss.dashStepTimer = enraged ? 0.52 : 0.62;
+            AudioSys.sfx.katana(true);
+            // Wide slash shockwave dart
             projectiles.push({
-              owner: 'enemy', kind: 'firework',
-              x: boss.x + boss.dir * 36,
-              y: boss.y - 42 - i * 38,
-              vx: boss.dir * (430 + i * 35),
-              vy: -40 + i * 18,
-              r: 11, dmg: 14, splitTimer: 0.72 + i * 0.12, life: 2.2
+              owner: 'enemy', kind: 'funnelShot',
+              x: boss.x + boss.dir * 52, y: boss.y - 84,
+              vx: boss.dir * (enraged ? 620 : 520), vy: 0,
+              r: 12, dmg: 15, life: 1.6
             });
           }
-          AudioSys.sfx.fireworkPop();
-          boss.stateTimer = boss.overrideActive ? 1.05 : 1.5;
+        }
+
+        if (boss.state === 'think' && boss.stateTimer <= 0 && boss.dashCount === 0) {
+          const atk = boss.attackIdx % 4;
+          boss.attackIdx++;
+          if (atk === 0 && boss.funnels && boss.funnels.length) {
+            // Funnel Crossfire Matrix!
+            boss.funnelMode = 'attack';
+            boss.funnelTimer = 2.0;
+            const span = boss.arenaRight - boss.arenaLeft - 140;
+            for (let f = 0; f < boss.funnels.length; f++) {
+              const fn = boss.funnels[f];
+              fn.tx = boss.arenaLeft + 70 + (f / (boss.funnels.length - 1)) * span;
+              fn.ty = 170 + (f % 2) * 145;
+              const tDelay = (enraged ? 0.65 : 0.78) + f * (enraged ? 0.12 : 0.16);
+              boss.telegraphs.push({
+                kind: 'funnelSight', funnel: fn,
+                x1: fn.x, y1: fn.y,
+                x2: player.x, y2: player.y - 46,
+                timer: tDelay, max: tDelay
+              });
+            }
+            AudioSys.sfx.astro();
+            boss.stateTimer = enraged ? 1.6 : 1.95;
+          } else if (atk === 1) {
+            // Seraphim Warp-Slash Multi-Combo!
+            boss.dashCount = enraged ? 3 : 2;
+            boss.dashStepTimer = 0.05;
+            boss.stateTimer = enraged ? 1.95 : 2.15;
+          } else if (atk === 2) {
+            // Judgment Sky-Spear Rain with dodgeable gaps!
+            const count = enraged ? 6 : 5;
+            const span = boss.arenaRight - boss.arenaLeft - 110;
+            const offset = Math.random() * 55;
+            for (let i = 0; i < count; i++) {
+              const px = boss.arenaLeft + 55 + offset + i * (span / count);
+              const delay = (enraged ? 0.78 : 0.92) + (i % 2) * 0.22;
+              boss.telegraphs.push({
+                kind: 'pillarWarn', x: px, w: 56,
+                timer: delay, max: delay
+              });
+            }
+            AudioSys.sfx.overrideOn();
+            boss.stateTimer = enraged ? 1.7 : 2.0;
+          } else {
+            // Eclipse Double-Spiral Starburst + splitting firework!
+            const arms = enraged ? 14 : 10;
+            boss.spiralAngle += 0.45;
+            for (let k = 0; k < arms; k++) {
+              const a = boss.spiralAngle + (k / arms) * Math.PI * 2;
+              const spd = k % 2 === 0 ? 340 : 250;
+              projectiles.push({
+                owner: 'enemy', kind: 'spark',
+                x: boss.x, y: boss.y - 115,
+                vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+                r: 9, dmg: 13, color: k % 2 === 0 ? '#ff4d6d' : '#ffd166', life: 2.8
+              });
+            }
+            const fAng = Math.atan2((player.y - 46) - (boss.y - 115), player.x - boss.x);
+            projectiles.push({
+              owner: 'enemy', kind: 'firework',
+              x: boss.x, y: boss.y - 115,
+              vx: Math.cos(fAng) * 440, vy: Math.sin(fAng) * 440,
+              r: 12, dmg: 14, splitTimer: 0.58, life: 2.0
+            });
+            AudioSys.sfx.fireworkPop();
+            boss.stateTimer = enraged ? 1.35 : 1.75;
+          }
         }
       }
     }
 
-    // Boss contact damage
-    if (Math.abs(player.x - boss.x) < (player.w + boss.w) * 0.36 &&
+    // Boss contact damage (disabled during transformation cinematic)
+    if (boss.state !== 'transforming' &&
+        Math.abs(player.x - boss.x) < (player.w + boss.w) * 0.36 &&
         player.y > boss.y - boss.h + 10 && player.y - (player.sliding ? 44 : player.h) < boss.y) {
-      damagePlayer(boss.overrideActive ? 18 : 14, boss.x);
+      damagePlayer(boss.form === 3 ? 20 : (boss.overrideActive ? 18 : 14), boss.x);
     }
   }
 
   function updateProjectiles(dt) {
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const pr = projectiles[i];
+      if (!pr || pr.dead) {
+        if (i < projectiles.length) projectiles.splice(i, 1);
+        continue;
+      }
       pr.life -= dt;
 
-      // Homing Astro Meteor logic
+      // Homing Astro Meteor logic (player)
       if (pr.homing && pr.owner === 'player') {
         let target = null;
         let best = 620;
-        if (boss) {
+        if (boss && boss.state !== 'transforming') {
           const d = Math.hypot(boss.x - pr.x, (boss.y - 48) - pr.y);
           if (d < best) { best = d; target = { x: boss.x, y: boss.y - 48 }; }
         }
@@ -2072,11 +2544,25 @@ const Game = (() => {
         }
       }
 
+      // Form 2 Full Armor enemy homing micro-missiles (deflectable & dodgeable!)
+      if (pr.homingEnemy && pr.owner === 'enemy' && pr.life > 0.35) {
+        const tx = player.x, ty = player.y - 46;
+        const ang = Math.atan2(ty - pr.y, tx - pr.x);
+        const cur = Math.atan2(pr.vy, pr.vx);
+        let diff = ang - cur;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const spd = 345;
+        const newA = cur + Math.max(-dt * 2.6, Math.min(dt * 2.6, diff));
+        pr.vx = Math.cos(newA) * spd;
+        pr.vy = Math.sin(newA) * spd;
+      }
+
       if (pr.grav) pr.vy += pr.grav * dt;
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
 
-      // Twinkle Girl splitting firework rockets -> 8-direction starburst!
+      // Twinkle Girl / RX-78-2 splitting firework rockets -> 8-direction starburst!
       if (pr.kind === 'firework' && pr.splitTimer !== undefined) {
         pr.splitTimer -= dt;
         if (pr.splitTimer <= 0) {
@@ -2096,8 +2582,9 @@ const Game = (() => {
         }
       }
 
-      // Offscreen or expired
-      if (pr.life <= 0 || pr.x < camX - 240 || pr.x > camX + GAME_W + 240 || pr.y < -180 || pr.y > GAME_H + 120) {
+      // Offscreen or expired (keep vertical judgmentPillar anchored to FLOOR_Y)
+      const outY = pr.kind === 'judgmentPillar' ? false : (pr.y < -180 || pr.y > GAME_H + 120);
+      if (pr.life <= 0 || pr.x < camX - 260 || pr.x > camX + GAME_W + 260 || outY) {
         projectiles.splice(i, 1);
         continue;
       }
@@ -2146,14 +2633,33 @@ const Game = (() => {
       } else {
         // Enemy projectile hitting player
         const effH = player.sliding ? 44 : player.h;
-        if (Math.abs(pr.x - player.x) < pr.r + player.w * 0.36 &&
-            pr.y + pr.r > player.y - effH + 6 && pr.y - pr.r < player.y - 4) {
+        if (pr.kind === 'judgmentPillar') {
+          if (Math.abs(player.x - pr.x) < (pr.w || 54) * 0.42 + player.w * 0.28) {
+            damagePlayer(pr.dmg, pr.x);
+          }
+        } else if (pr.kind === 'railBeam') {
+          if (Math.abs(pr.x - player.x) < 58 + player.w * 0.34 &&
+              Math.abs(pr.y - (player.y - effH * 0.5)) < 14 + effH * 0.46) {
+            damagePlayer(pr.dmg, pr.x);
+            removed = true;
+          }
+        } else if (pr.kind === 'floorWave') {
+          if (Math.abs(pr.x - player.x) < 22 + player.w * 0.32 &&
+              player.y > FLOOR_Y - 38) {
+            damagePlayer(pr.dmg, pr.x);
+          }
+        } else if (Math.abs(pr.x - player.x) < pr.r + player.w * 0.36 &&
+                   pr.y + pr.r > player.y - effH + 6 && pr.y - pr.r < player.y - 4) {
           damagePlayer(pr.dmg, pr.x);
           removed = true;
         }
       }
 
-      if (removed) projectiles.splice(i, 1);
+      if (removed && i < projectiles.length) projectiles.splice(i, 1);
+    }
+    // Sweep any enemy projectiles marked dead mid-loop (e.g. during boss transformation)
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      if (!projectiles[i] || projectiles[i].dead) projectiles.splice(i, 1);
     }
   }
 
@@ -2561,7 +3067,7 @@ const Game = (() => {
 
       // Projectiles
       for (const pr of projectiles) {
-        Renderer.drawProjectile(ctx, pr, worldTime);
+        if (pr && !pr.dead) Renderer.drawProjectile(ctx, pr, worldTime);
       }
 
       // Particles
@@ -2777,33 +3283,72 @@ const Game = (() => {
     if (boss) {
       const bw = 460;
       const bx0 = (GAME_W - bw) * 0.5;
+      const bForm = boss.form || 1;
+      const bTitle = boss.overrideActive && bForm === 1
+        ? `${boss.name} · OVERRIDE!`
+        : (bForm === 3 && boss.phase === 2 ? `${boss.name} · ENRAGED!` : boss.name);
       ctx.textAlign = 'center';
       ctx.font = '900 14px "Segoe UI", system-ui, sans-serif';
       ctx.strokeStyle = '#091526';
       ctx.lineWidth = 4;
-      ctx.strokeText(boss.overrideActive ? `${boss.name} · OVERRIDE!` : boss.name, GAME_W * 0.5, 30);
-      ctx.fillStyle = boss.overrideActive ? '#ffd166' : '#f8fafc';
-      ctx.fillText(boss.overrideActive ? `${boss.name} · OVERRIDE!` : boss.name, GAME_W * 0.5, 30);
+      ctx.strokeText(bTitle, GAME_W * 0.5, 30);
+      ctx.fillStyle = (boss.overrideActive || bForm >= 2) ? '#ffd166' : '#f8fafc';
+      ctx.fillText(bTitle, GAME_W * 0.5, 30);
+
+      const barColor = boss.kind === 'astro'
+        ? (boss.overrideActive ? '#ff5964' : '#818cf8')
+        : (bForm === 3 ? '#ff3b5c' : (bForm === 2 ? '#f59e0b' : (boss.overrideActive ? '#ff5964' : '#fb7185')));
 
       drawSegmentedBar(
         ctx, bx0, 38, bw, 16,
         boss.hp / boss.maxHp,
-        boss.overrideActive ? '#ff5964' : (boss.kind === 'astro' ? '#818cf8' : '#fb7185'),
+        barColor,
         'rgba(10, 20, 36, 0.9)', 24
       );
-      // 50% Override phase notch
-      ctx.fillStyle = '#ffd166';
-      ctx.fillRect(GAME_W * 0.5 - 1.5, 35, 3, 22);
-      // Boss portrait badge
-      const bPort = Renderer.getBossPortrait(boss.kind);
+      // Phase / Enraged notch
+      if (boss.kind === 'astro' || bForm === 1) {
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(GAME_W * 0.5 - 1.5, 35, 3, 22);
+      } else if (bForm === 3) {
+        ctx.fillStyle = '#ff4d6d';
+        ctx.fillRect(bx0 + bw * 0.42 - 1.5, 35, 3, 22);
+      }
+
+      // 3-Stage Evolution Pips (I, II, III) for Final Boss
+      if (boss.kind === 'twinkle') {
+        const labels = ['I', 'II', 'III'];
+        const pipColors = ['#fb7185', '#f59e0b', '#ff3b5c'];
+        const pipX0 = bx0 + bw + 12;
+        for (let s = 1; s <= 3; s++) {
+          const px = pipX0 + (s - 1) * 26;
+          const active = bForm === s;
+          const upcoming = s > bForm;
+          ctx.save();
+          ctx.fillStyle = active ? pipColors[s - 1] : (upcoming ? 'rgba(255, 224, 130, 0.25)' : 'rgba(15, 23, 42, 0.65)');
+          ctx.strokeStyle = active ? '#fff4d4' : (upcoming ? '#ffd166' : '#475569');
+          ctx.lineWidth = active ? 2 : 1.4;
+          ctx.beginPath();
+          ctx.roundRect(px, 34, 21, 22, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = active ? '#0b1320' : (upcoming ? '#ffd166' : '#64748b');
+          ctx.font = '900 10px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(labels[s - 1], px + 10.5, 49);
+          ctx.restore();
+        }
+      }
+
+      // Boss portrait badge (updates dynamically per evolution form!)
+      const bPort = Renderer.getBossPortrait(boss.kind, bForm);
       if (bPort && bPort.complete) {
         ctx.save();
         ctx.fillStyle = 'rgba(10, 20, 36, 0.9)';
         ctx.beginPath();
         ctx.roundRect(bx0 - 54, 14, 46, 46, 5);
         ctx.fill();
-        ctx.strokeStyle = boss.overrideActive ? '#ffd166' : '#ff5964';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = bForm === 3 ? '#ff4d6d' : (bForm === 2 ? '#f59e0b' : (boss.overrideActive ? '#ffd166' : '#ff5964'));
+        ctx.lineWidth = 2.2;
         ctx.stroke();
         ctx.beginPath();
         ctx.roundRect(bx0 - 52, 16, 42, 42, 4);

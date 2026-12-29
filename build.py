@@ -17,6 +17,10 @@ zgold_b64 = b64('zaku_gold.webp')
 acguy_b64 = b64('acguy.webp')
 rx78_b64 = b64('rx78_boss.webp')
 rx_port_b64 = b64('rx78_portrait.webp')
+rx_f2_b64 = b64('rx78_form2.webp')
+rx_f2_port_b64 = b64('rx78_form2_portrait.webp')
+rx_f3_b64 = b64('rx78_form3.webp')
+rx_f3_port_b64 = b64('rx78_form3_portrait.webp')
 zr_port_b64 = b64('zaku_red_portrait.webp')
 
 hero_sheet_b64 = b64('sheets/hero_sheet.webp')
@@ -180,6 +184,10 @@ html = f"""<!DOCTYPE html>
       acguy: "data:image/webp;base64,{acguy_b64}",
       rx78: "data:image/webp;base64,{rx78_b64}",
       rx78Portrait: "data:image/webp;base64,{rx_port_b64}",
+      rx78Form2: "data:image/webp;base64,{rx_f2_b64}",
+      rx78Form2Portrait: "data:image/webp;base64,{rx_f2_port_b64}",
+      rx78Form3: "data:image/webp;base64,{rx_f3_b64}",
+      rx78Form3Portrait: "data:image/webp;base64,{rx_f3_port_b64}",
       zakuRedPortrait: "data:image/webp;base64,{zr_port_b64}",
       heroSheet: "data:image/webp;base64,{hero_sheet_b64}",
       zakuGreenSheet: "data:image/webp;base64,{zg_sheet_b64}",

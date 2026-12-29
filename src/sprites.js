@@ -474,6 +474,10 @@ const Renderer = (() => {
       loadOne('acguy', assetMap.acguy, true),
       loadOne('rx78', assetMap.rx78, true),
       loadOne('rx78Portrait', assetMap.rx78Portrait, false),
+      loadOne('rx78Form2', assetMap.rx78Form2, true),
+      loadOne('rx78Form2Portrait', assetMap.rx78Form2Portrait, false),
+      loadOne('rx78Form3', assetMap.rx78Form3, true),
+      loadOne('rx78Form3Portrait', assetMap.rx78Form3Portrait, false),
       loadOne('zakuRedPortrait', assetMap.zakuRedPortrait, false),
       loadOne('heroSheet', assetMap.heroSheet, true),
       loadOne('zakuGreenSheet', assetMap.zakuGreenSheet, true),
@@ -2396,30 +2400,169 @@ const Renderer = (() => {
     ctx.restore();
   }
 
+  function drawSingleSprite(ctx, key, drawH, dir, flash, opts = {}) {
+    const img = imgs[key];
+    if (!img || !img.complete || !img.naturalWidth) return;
+    const dw = drawH * (img.width / img.height);
+    const sx = opts.sx ?? 1;
+    const sy = opts.sy ?? 1;
+    const tilt = opts.tilt ?? 0;
+    const yOffset = opts.yOffset ?? 0;
+
+    ctx.save();
+    ctx.translate(0, yOffset);
+    ctx.scale((dir > 0 ? -1 : 1) * sx, sy);
+    if (tilt) ctx.rotate(-tilt);
+
+    const hasDamage = opts.hpFrac !== undefined && opts.hpFrac < 0.72;
+    if (hasDamage) {
+      const cw = Math.max(4, Math.ceil(dw));
+      const ch = Math.max(4, Math.ceil(drawH));
+      if (!dmgCanvas) {
+        dmgCanvas = document.createElement('canvas');
+        dmgCtx = dmgCanvas.getContext('2d');
+      }
+      if (dmgCanvas.width !== cw || dmgCanvas.height !== ch) {
+        dmgCanvas.width = cw;
+        dmgCanvas.height = ch;
+      } else {
+        dmgCtx.clearRect(0, 0, cw, ch);
+      }
+      dmgCtx.globalCompositeOperation = 'source-over';
+      dmgCtx.drawImage(img, 0, 0, cw, ch);
+      drawDamageDecals(dmgCtx, cw, ch, opts.hpFrac, opts.time ?? 0, opts.seed ?? 0);
+      ctx.drawImage(dmgCanvas, -dw * 0.5, -drawH, dw, drawH);
+    } else {
+      ctx.drawImage(img, -dw * 0.5, -drawH, dw, drawH);
+    }
+    if (flash && whiteTint[key]) {
+      ctx.globalAlpha = 0.85;
+      ctx.drawImage(whiteTint[key], -dw * 0.5, -drawH, dw, drawH);
+    } else if (opts.tint && (opts.tint === 'gold' ? goldTint[key] : cyanTint[key])) {
+      const tintImg = opts.tint === 'gold' ? goldTint[key] : cyanTint[key];
+      ctx.globalAlpha = opts.tintAlpha ?? 0.35;
+      ctx.drawImage(tintImg, -dw * 0.5, -drawH, dw, drawH);
+    }
+    ctx.restore();
+  }
+
   function drawBoss(ctx, b, time) {
+    // Draw arena telegraphs in world space BEFORE boss body
+    if (b.telegraphs && b.telegraphs.length) {
+      ctx.save();
+      for (const tg of b.telegraphs) {
+        const prog = Math.max(0, Math.min(1, 1 - tg.timer / tg.max));
+        const flick = 0.65 + 0.35 * Math.sin(time * 42);
+        if (tg.kind === 'railLine') {
+          ctx.strokeStyle = `rgba(245, 178, 66, ${(0.35 + prog * 0.6) * flick})`;
+          ctx.lineWidth = 2 + prog * 6;
+          ctx.setLineDash([16, 10]);
+          ctx.beginPath();
+          ctx.moveTo(tg.x1, tg.y);
+          ctx.lineTo(tg.x2, tg.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = `rgba(255, 224, 128, ${0.14 + prog * 0.2})`;
+          ctx.fillRect(Math.min(tg.x1, tg.x2), tg.y - 10 * prog, Math.abs(tg.x2 - tg.x1), 20 * prog);
+        } else if (tg.kind === 'pillarWarn') {
+          const w = tg.w || 58;
+          const pg = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+          pg.addColorStop(0, `rgba(239, 68, 68, ${0.06 + prog * 0.24})`);
+          pg.addColorStop(1, `rgba(251, 191, 36, ${0.22 + prog * 0.42})`);
+          ctx.fillStyle = pg;
+          ctx.fillRect(tg.x - w * 0.5, 0, w, FLOOR_Y);
+          ctx.strokeStyle = `rgba(255, 214, 102, ${(0.5 + prog * 0.5) * flick})`;
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([10, 8]);
+          ctx.beginPath();
+          ctx.moveTo(tg.x - w * 0.5, 0); ctx.lineTo(tg.x - w * 0.5, FLOOR_Y);
+          ctx.moveTo(tg.x + w * 0.5, 0); ctx.lineTo(tg.x + w * 0.5, FLOOR_Y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          // Ground rune warning circle
+          ctx.fillStyle = `rgba(255, 100, 64, ${0.42 + prog * 0.45})`;
+          ctx.beginPath();
+          ctx.ellipse(tg.x, FLOOR_Y - 2, w * 0.62, 10, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (tg.kind === 'funnelSight') {
+          ctx.strokeStyle = `rgba(255, 84, 104, ${(0.3 + prog * 0.55) * flick})`;
+          ctx.lineWidth = 1.8 + prog * 2;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(tg.x1, tg.y1);
+          ctx.lineTo(tg.x2, tg.y2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Seraphim warp-dash crimson-gold afterimage trails
+    if (b.trails && b.trails.length && imgs.rx78Form3) {
+      const tImg = goldTint.rx78Form3 || imgs.rx78Form3;
+      const dh = 268;
+      const dw = dh * (tImg.width / tImg.height);
+      for (const tr of b.trails) {
+        ctx.save();
+        ctx.globalAlpha = tr.alpha * 0.48;
+        ctx.translate(tr.x, tr.y);
+        ctx.scale(tr.dir > 0 ? -1 : 1, 1);
+        ctx.drawImage(tImg, -dw * 0.5, -dh, dw, dh);
+        ctx.restore();
+      }
+    }
+
     ctx.save();
     ctx.translate(b.x, b.y);
     const flash = b.hitFlash > 0;
+    const isTransforming = b.state === 'transforming';
 
-    // Phase-2 OVERRIDE blazing aura!
-    if (b.overrideActive) {
-      const r = 128 + Math.sin(time * 24) * 14;
-      const og = ctx.createRadialGradient(0, -78, 18, 0, -78, r);
-      og.addColorStop(0, 'rgba(255, 225, 115, 0.72)');
-      og.addColorStop(0.55, 'rgba(239, 71, 111, 0.44)');
+    // Transformation blinding energy cocoon!
+    if (isTransforming) {
+      const pulse = 1 + Math.sin(time * 36) * 0.16;
+      const r = 135 * pulse;
+      const tCol = b.transformTarget === 3 ? 'rgba(255, 72, 92, 0.72)' : 'rgba(255, 196, 68, 0.72)';
+      const tg = ctx.createRadialGradient(0, -108, 12, 0, -108, r);
+      tg.addColorStop(0, 'rgba(255, 252, 232, 0.96)');
+      tg.addColorStop(0.42, tCol);
+      tg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(0, -108, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(0, -108);
+      ctx.rotate(time * 5.2);
+      ctx.strokeStyle = b.transformTarget === 3 ? '#ff5964' : '#ffd166';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([24, 14]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 108 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Phase-2 / Enraged OVERRIDE blazing aura
+    if (b.overrideActive && !isTransforming) {
+      const isF3 = b.form === 3;
+      const r = (isF3 ? 168 : 128) + Math.sin(time * 24) * 14;
+      const og = ctx.createRadialGradient(0, isF3 ? -115 : -78, 18, 0, isF3 ? -115 : -78, r);
+      og.addColorStop(0, isF3 ? 'rgba(255, 92, 104, 0.65)' : 'rgba(255, 225, 115, 0.72)');
+      og.addColorStop(0.52, isF3 ? 'rgba(218, 165, 52, 0.38)' : 'rgba(239, 71, 111, 0.44)');
       og.addColorStop(1, 'rgba(239, 71, 111, 0)');
       ctx.fillStyle = og;
       ctx.beginPath();
-      ctx.arc(0, -78, r, 0, Math.PI * 2);
+      ctx.arc(0, isF3 ? -115 : -78, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.save();
-      ctx.translate(0, -78);
-      ctx.rotate(-time * 3.8);
-      ctx.strokeStyle = 'rgba(255, 214, 102, 0.85)';
+      ctx.translate(0, isF3 ? -115 : -78);
+      ctx.rotate(-time * (isF3 ? 5.2 : 3.8));
+      ctx.strokeStyle = isF3 ? 'rgba(255, 94, 108, 0.85)' : 'rgba(255, 214, 102, 0.85)';
       ctx.lineWidth = 3.5;
       ctx.setLineDash([22, 14]);
       ctx.beginPath();
-      ctx.arc(0, 0, 96, 0, Math.PI * 2);
+      ctx.arc(0, 0, isF3 ? 124 : 96, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -2446,7 +2589,6 @@ const Renderer = (() => {
         hpFrac: b.maxHp ? b.hp / b.maxHp : 1, time, seed: 3.1
       });
 
-      // Orbiting Zaku comet funnels (radius 104)
       for (let i = 0; i < b.orbCount; i++) {
         const a = time * (b.overrideActive ? 4.2 : 2.6) + (i * Math.PI * 2) / b.orbCount;
         const ox = Math.cos(a) * 104;
@@ -2458,8 +2600,174 @@ const Renderer = (() => {
         ctx.arc(ox, oy, 5, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (b.form === 2) {
+      // ===== STAGE 2: RX-78-FA FULL ARMOR HEAVY ARTILLERY =====
+      const breath = Math.sin(time * 3.6) * 0.015;
+      const recoilX = b.recoil ? -b.dir * b.recoil * 16 : 0;
+      const jx = isTransforming ? (Math.random() - 0.5) * 10 : recoilX;
+      if (b.grounded) {
+        ctx.fillStyle = 'rgba(8, 12, 22, 0.52)';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 82, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Heavy thruster plumes when soaring for mortar ground slam
+      if (!b.grounded) {
+        drawJetPlume(ctx, -30, -14, Math.PI * 0.56, 72, 18, 'gold', time, 1.2);
+        drawJetPlume(ctx, 30, -14, Math.PI * 0.44, 72, 18, 'gold', time, 1.2);
+      } else if (b.dashTimer > 0) {
+        const exA = b.dir > 0 ? Math.PI : 0;
+        drawJetPlume(ctx, -b.dir * 52, -110, exA, 68, 16, 'gold', time, 1.15);
+      }
+
+      ctx.save();
+      ctx.translate(jx, 0);
+      drawSingleSprite(ctx, 'rx78Form2', 238, b.dir, flash || (isTransforming && Math.floor(time * 24) % 2 === 0), {
+        sx: 1 + breath * 0.4,
+        sy: 1 - breath,
+        tilt: b.dashTimer > 0 ? -0.1 : (b.recoil ? 0.06 : 0),
+        hpFrac: b.maxHp ? b.hp / b.maxHp : 1,
+        time,
+        seed: 7.4
+      });
+      ctx.restore();
+
+      // Glowing amber twin shoulder cannon muzzle charge flares
+      if (b.cannonGlow > 0) {
+        const cgR = 20 + b.cannonGlow * 28 + Math.sin(time * 40) * 4;
+        for (const ox of [b.dir * 26, b.dir * 62]) {
+          const cg = ctx.createRadialGradient(ox, -206, 2, ox, -206, cgR);
+          cg.addColorStop(0, '#ffffff');
+          cg.addColorStop(0.45, 'rgba(255, 198, 72, 0.92)');
+          cg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(ox, -206, cgR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Stunned electric sparks after Fortress Guard break!
+      if (b.stunTimer > 0) {
+        ctx.fillStyle = '#ffe066';
+        for (let s = 0; s < 3; s++) {
+          const sa = time * 8 + s * 2.1;
+          drawStar(ctx, Math.cos(sa) * 48, -222 + Math.sin(sa) * 10, 4, 11, 4);
+        }
+      }
+
+      // Reinforced Brass Fortress Shield
+      if (b.shieldUp) {
+        ctx.save();
+        ctx.translate(b.dir * 68, -96);
+        ctx.strokeStyle = 'rgba(245, 196, 88, 0.95)';
+        ctx.fillStyle = 'rgba(180, 116, 40, 0.28)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.roundRect(-22, -78, 44, 156, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (b.form === 3) {
+      // ===== STAGE 3: RX-78-EX SERAPHIM OVERDRIVE =====
+      const hover = Math.sin(time * 4.4) * 12;
+      const enraged = b.hp / b.maxHp <= 0.42;
+      const jx = isTransforming ? (Math.random() - 0.5) * 14 : 0;
+
+      // Rotating sacred antique-gold & crimson psycho-frame halo ring behind wings
+      ctx.save();
+      ctx.translate(jx, hover - 128);
+      ctx.rotate(time * (enraged ? 1.8 : 0.95));
+      ctx.strokeStyle = enraged ? 'rgba(255, 82, 98, 0.72)' : 'rgba(232, 188, 86, 0.62)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 118, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.fillStyle = enraged ? '#ff5964' : '#f0c45e';
+        drawStar(ctx, Math.cos(a) * 118, Math.sin(a) * 118, 4, 12, 4);
+      }
+      ctx.restore();
+
+      // Wing thruster energy wisps
+      const wLen = enraged ? 86 : 64;
+      drawJetPlume(ctx, -38, hover - 64, Math.PI * 0.62, wLen, 14, enraged ? 'red' : 'gold', time, 1.15);
+      drawJetPlume(ctx, 38, hover - 64, Math.PI * 0.38, wLen, 14, enraged ? 'red' : 'gold', time, 1.15);
+
+      ctx.save();
+      ctx.translate(jx, hover);
+      drawSingleSprite(ctx, 'rx78Form3', 268, b.dir, flash || (isTransforming && Math.floor(time * 24) % 2 === 0), {
+        tilt: b.dashTimer > 0 ? -0.14 : Math.sin(time * 2.8) * 0.05,
+        tint: enraged && Math.floor(time * 18) % 3 === 0 ? 'gold' : null,
+        tintAlpha: 0.22,
+        hpFrac: b.maxHp ? b.hp / b.maxHp : 1,
+        time,
+        seed: 9.2
+      });
+      ctx.restore();
+
+      // Enraged scarlet lightning arcs crackling across Seraphim wings
+      if (enraged && Math.sin(time * 29) > 0.25) {
+        ctx.save();
+        ctx.translate(jx + (Math.random() - 0.5) * 120, hover - 125 + (Math.random() - 0.5) * 90);
+        ctx.strokeStyle = Math.random() < 0.5 ? '#ff5964' : '#ffe066';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo((Math.random() - 0.5) * 44, (Math.random() - 0.5) * 38);
+        ctx.lineTo((Math.random() - 0.5) * 58, (Math.random() - 0.5) * 48);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Massive scarlet-gold halberd slash arc!
+      if (b.slashTimer > 0) {
+        const prog = 1 - b.slashTimer / 0.32;
+        ctx.save();
+        ctx.translate(b.dir * 38, hover - 110);
+        ctx.scale(b.dir, 1);
+        ctx.globalAlpha = 1 - prog * 0.62;
+        ctx.strokeStyle = '#ff3b5c';
+        ctx.lineWidth = 38 * (1 - prog * 0.32);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 0, 152, -1.65 + prog * 0.3, 1.3 - prog * 0.2);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffe588';
+        ctx.lineWidth = 13;
+        ctx.beginPath();
+        ctx.arc(0, 0, 152, -1.5 + prog * 0.3, 1.15 - prog * 0.2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6 Orbiting or deployed Seraphim Funnel Bits!
+      if (b.funnels && b.funnels.length) {
+        ctx.restore(); // draw funnels in world space
+        for (const fn of b.funnels) {
+          ctx.save();
+          ctx.translate(fn.x, fn.y);
+          ctx.rotate(fn.angle || 0);
+          ctx.fillStyle = '#201918';
+          ctx.strokeStyle = '#e8b954';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(14, 0); ctx.lineTo(-10, -8); ctx.lineTo(-6, 0); ctx.lineTo(-10, 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = fn.firing ? '#ffffff' : '#ff4d6d';
+          ctx.beginPath();
+          ctx.arc(6, 0, fn.firing ? 6 : 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        return;
+      }
     } else {
-      // AREA 3 MAIN BOSS: SD RX-78-2 GUNDAM (1.5x scale: drawH 175)
+      // ===== STAGE 1: RX-78-2 GUNDAM (Classic Vanguard) =====
       if (b.grounded) {
         ctx.fillStyle = 'rgba(8, 18, 34, 0.44)';
         ctx.beginPath();
@@ -2475,11 +2783,14 @@ const Renderer = (() => {
       } else if (b.shieldUp) {
         fIdx = 11 + (Math.floor(time * 8) % 2);
       }
-      drawSheetFrame(ctx, 'rx78Sheet', fIdx, 13, 220, b.dir, flash, {
+      const jx = isTransforming ? (Math.random() - 0.5) * 12 : 0;
+      ctx.save();
+      ctx.translate(jx, 0);
+      drawSheetFrame(ctx, 'rx78Sheet', fIdx, 13, 220, b.dir, flash || (isTransforming && Math.floor(time * 24) % 2 === 0), {
         hpFrac: b.maxHp ? b.hp / b.maxHp : 1, time, seed: 5.3
       });
+      ctx.restore();
 
-      // Glowing Crimson Beam Saber slash arc when lunging (r = 128)
       if (b.slashTimer > 0) {
         const prog = 1 - b.slashTimer / 0.3;
         ctx.save();
@@ -2500,7 +2811,6 @@ const Renderer = (() => {
         ctx.restore();
       }
 
-      // Iconic Shield Guard shimmer (centered at 50, -76)
       if (b.shieldUp) {
         ctx.save();
         ctx.translate(b.dir * 50, -76);
@@ -2628,6 +2938,71 @@ const Renderer = (() => {
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(-26 - Math.random() * 6, -3, 12, 6);
+      } else if (pr.kind === 'railBeam') {
+        // Form 2 Full Armor twin shoulder rail beam bolt
+        ctx.rotate(Math.atan2(pr.vy, pr.vx));
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.55)';
+        ctx.beginPath();
+        ctx.roundRect(-72, -14, 132, 28, 14);
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.roundRect(-62, -8, 116, 16, 8);
+        ctx.fill();
+        ctx.fillStyle = '#fffbeb';
+        ctx.beginPath();
+        ctx.roundRect(-52, -3.5, 96, 7, 4);
+        ctx.fill();
+      } else if (pr.kind === 'missile') {
+        // Form 2 forearm pod homing micro-missile
+        ctx.rotate(Math.atan2(pr.vy, pr.vx));
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.roundRect(-13, -5, 22, 10, 3);
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(9, -5); ctx.lineTo(18, 0); ctx.lineTo(9, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(-19 - Math.random() * 5, -2.5, 7, 5);
+      } else if (pr.kind === 'floorWave') {
+        // Form 2 rolling molten ground shockwave crest
+        const h = 42 + Math.sin(time * 24) * 5;
+        ctx.fillStyle = 'rgba(234, 88, 12, 0.72)';
+        ctx.beginPath();
+        ctx.moveTo(-24, 10);
+        ctx.quadraticCurveTo(0, -h, 24, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.moveTo(-12, 10);
+        ctx.quadraticCurveTo(0, -h * 0.72, 12, 10);
+        ctx.closePath();
+        ctx.fill();
+      } else if (pr.kind === 'judgmentPillar') {
+        // Form 3 Seraphim towering sky-to-floor judgment lance
+        const w = pr.w || 46;
+        const pulse = 0.88 + Math.sin(time * 48) * 0.14;
+        ctx.fillStyle = 'rgba(225, 29, 72, 0.45)';
+        ctx.fillRect(-w * 0.65 * pulse, -FLOOR_Y, w * 1.3 * pulse, FLOOR_Y);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+        ctx.fillRect(-w * 0.38 * pulse, -FLOOR_Y, w * 0.76 * pulse, FLOOR_Y);
+        ctx.fillStyle = '#fff9eb';
+        ctx.fillRect(-w * 0.18 * pulse, -FLOOR_Y, w * 0.36 * pulse, FLOOR_Y);
+      } else if (pr.kind === 'funnelShot') {
+        // Form 3 Seraphim funnel crossfire laser dart
+        ctx.rotate(Math.atan2(pr.vy, pr.vx));
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.roundRect(-22, -5.5, 42, 11, 5.5);
+        ctx.fill();
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.roundRect(-14, -2.5, 30, 5, 2.5);
+        ctx.fill();
       } else if (pr.kind === 'spark') {
         ctx.rotate(time * 10);
         ctx.fillStyle = pr.color || '#ffd166';
@@ -2717,7 +3092,7 @@ const Renderer = (() => {
     }
 
     // Sweeping dramatic SD Mecha Cut-In Portrait!
-    const art = cut.bossKind ? (cut.bossKind === 'astro' ? imgs.zakuRed : imgs.rx78) : imgs.hero;
+    const art = cut.bossArt ? imgs[cut.bossArt] : (cut.bossKind ? (cut.bossKind === 'astro' ? imgs.zakuRed : imgs.rx78) : imgs.hero);
     if (art && art.complete) {
       const targetH = cut.kind === 'charge' ? 235 : 370;
       const targetW = targetH * (art.width / art.height);
@@ -2879,7 +3254,12 @@ const Renderer = (() => {
     getPattern,
     getPortrait: () => imgs.portrait,
     getHero: () => imgs.hero,
-    getBossPortrait: (kind) => kind === 'astro' ? imgs.zakuRedPortrait : imgs.rx78Portrait,
+    getBossPortrait: (kind, form = 1) => {
+      if (kind === 'astro') return imgs.zakuRedPortrait;
+      if (form === 3) return imgs.rx78Form3Portrait || imgs.rx78Portrait;
+      if (form === 2) return imgs.rx78Form2Portrait || imgs.rx78Portrait;
+      return imgs.rx78Portrait;
+    },
     drawBackground,
     drawPlatform,
     drawTimedOrb,
