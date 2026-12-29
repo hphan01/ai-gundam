@@ -854,23 +854,68 @@ const Game = (() => {
     canvas.addEventListener('touchcancel', endCanvasAim, { passive: true });
   }
 
+  function findAutoAimTarget(originX, originY) {
+    if (!player || !touchControlsVisible() || mouse.moved || canvasAimTouchId !== null) return null;
+    const maxRange = 860;
+    let best = null;
+    let bestScore = Infinity;
+
+    const consider = (tx, ty, isBoss) => {
+      const sx = tx - camX;
+      if (sx < -60 || sx > GAME_W + 60 || ty < -40 || ty > GAME_H + 40) return;
+      const dx = tx - originX;
+      const dy = ty - originY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRange || dist < 12) return;
+      const inFront = (dx * player.dir) >= -48;
+      // Prefer boss, targets in front of the player, and closer distance
+      const score = dist - (isBoss ? 190 : 0) - (inFront ? 150 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = { x: tx, y: ty, dist, isBoss };
+      }
+    };
+
+    if (boss && boss.state !== 'dying' && boss.state !== 'transforming') {
+      consider(boss.x, boss.y - boss.h * 0.52, true);
+    }
+    for (const e of enemies) {
+      if (e.dead) continue;
+      consider(e.x, e.y - e.h * 0.5, false);
+    }
+    return best;
+  }
+
   function faceMouseSide() {
-    if (!player || !mouse.moved) return;
-    const screenX = player.x - camX;
-    if (Math.abs(mouse.x - screenX) > 12) {
-      player.dir = mouse.x >= screenX ? 1 : -1;
+    if (!player) return;
+    if (mouse.moved) {
+      const screenX = player.x - camX;
+      if (Math.abs(mouse.x - screenX) > 12) {
+        player.dir = mouse.x >= screenX ? 1 : -1;
+      }
+      return;
+    }
+    const target = findAutoAimTarget(player.x, player.y - (player.sliding ? 26 : 38));
+    if (target && Math.abs(target.x - player.x) > 10) {
+      player.dir = target.x >= player.x ? 1 : -1;
     }
   }
 
   function getAimAngle(originX, originY) {
     if (!player) return 0;
-    if (!mouse.moved) return player.dir > 0 ? 0 : Math.PI;
-    const worldMX = mouse.x + camX;
-    const worldMY = mouse.y;
-    const dx = worldMX - originX;
-    const dy = worldMY - originY;
-    if (Math.hypot(dx, dy) < 6) return player.dir > 0 ? 0 : Math.PI;
-    return Math.atan2(dy, dx);
+    if (mouse.moved) {
+      const worldMX = mouse.x + camX;
+      const worldMY = mouse.y;
+      const dx = worldMX - originX;
+      const dy = worldMY - originY;
+      if (Math.hypot(dx, dy) < 6) return player.dir > 0 ? 0 : Math.PI;
+      return Math.atan2(dy, dx);
+    }
+    const target = findAutoAimTarget(originX, originY);
+    if (target) {
+      return Math.atan2(target.y - originY, target.x - originX);
+    }
+    return player.dir > 0 ? 0 : Math.PI;
   }
 
   function angleDiff(a, b) {
@@ -3447,9 +3492,16 @@ const Game = (() => {
       // Crisp HUD!
       drawHUD(ctx);
 
-      // Tactical mouse-aim reticle!
-      if (mode === 'playing' && mouse.moved && player) {
-        Renderer.drawReticle(ctx, mouse.x, mouse.y, player, worldTime);
+      // Tactical mouse-aim reticle OR mobile auto-aim lock-on reticle!
+      if (mode === 'playing' && player) {
+        if (mouse.moved) {
+          Renderer.drawReticle(ctx, mouse.x, mouse.y, player, worldTime);
+        } else if (touchControlsVisible()) {
+          const lock = findAutoAimTarget(player.x, player.y - (player.sliding ? 26 : 38));
+          if (lock) {
+            Renderer.drawReticle(ctx, lock.x - camX, lock.y, player, worldTime);
+          }
+        }
       }
     }
 
