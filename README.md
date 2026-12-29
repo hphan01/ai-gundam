@@ -24,6 +24,7 @@ Double-click **`index.html`** in any modern web browser (Chrome, Edge, Firefox, 
 - `tools/build_sheets.py` — Python PIL articulated sprite-sheet generator
 - `build.py` — Bundles all assets and source into `index.html`
 - `DESIGN_SPEC.md` — Full level, animation, and art specification
+- https://hphan01.github.io/ai-gundam/
 
 ## Rebuilding from Source
 ```bash
