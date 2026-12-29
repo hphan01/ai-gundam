@@ -333,30 +333,28 @@ const Renderer = (() => {
   }
 
   function drawDamageDecals(g, w, h, hpFrac, time, seed = 0) {
-    // 0 = pristine (>0.72), 1 = critical (<=0.10)
-    const dmg = Math.max(0, Math.min(1, (0.72 - hpFrac) / 0.62));
+    // Subtle organic heat/soot feedback ONLY for models that lack a separate hand-drawn damaged sheet (e.g. Form 2/3)
+    const dmg = Math.max(0, Math.min(1, (0.62 - hpFrac) / 0.52));
     if (dmg <= 0.01) return;
 
     g.save();
     g.globalCompositeOperation = 'source-atop';
 
-    // Soot / scorch charring smudges (chest, shoulder, head, legs)
     const scorches = [
       { x: 0.48, y: 0.46, r: 0.22, min: 0.05 },
-      { x: 0.30, y: 0.32, r: 0.16, min: 0.15 },
-      { x: 0.68, y: 0.60, r: 0.18, min: 0.25 },
-      { x: 0.56, y: 0.22, r: 0.17, min: 0.38 },
-      { x: 0.34, y: 0.72, r: 0.19, min: 0.48 }
+      { x: 0.30, y: 0.32, r: 0.16, min: 0.18 },
+      { x: 0.68, y: 0.58, r: 0.18, min: 0.30 },
+      { x: 0.54, y: 0.24, r: 0.17, min: 0.45 }
     ];
     for (const sc of scorches) {
       if (dmg < sc.min) continue;
-      const a = Math.min(0.66, (dmg - sc.min) * 0.9 + 0.18);
+      const a = Math.min(0.48, (dmg - sc.min) * 0.65 + 0.12);
       const sx = sc.x * w;
       const sy = sc.y * h;
-      const sr = sc.r * Math.max(w, h) * (0.7 + dmg * 0.45);
+      const sr = sc.r * Math.max(w, h) * (0.72 + dmg * 0.38);
       const sg = g.createRadialGradient(sx, sy, sr * 0.1, sx, sy, sr);
       sg.addColorStop(0, `rgba(18, 12, 10, ${a})`);
-      sg.addColorStop(0.55, `rgba(38, 24, 18, ${a * 0.55})`);
+      sg.addColorStop(0.55, `rgba(38, 22, 16, ${a * 0.48})`);
       sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
       g.fillStyle = sg;
       g.beginPath();
@@ -364,69 +362,23 @@ const Renderer = (() => {
       g.fill();
     }
 
-    // Branching armor cracks & scratched metal bevels
-    const cracks = [
-      // Chest diagonal crack
-      [[0.42, 0.36], [0.50, 0.44], [0.47, 0.51], [0.56, 0.58]],
-      // Right shoulder fracture
-      [[0.26, 0.26], [0.34, 0.33], [0.31, 0.40]],
-      // Head / visor crack (moderate+)
-      [[0.58, 0.14], [0.53, 0.22], [0.59, 0.28], [0.55, 0.34]],
-      // Left hip / leg crack (heavy+)
-      [[0.62, 0.56], [0.69, 0.64], [0.65, 0.72]],
-      // Torso split crack (critical)
-      [[0.36, 0.48], [0.45, 0.52], [0.41, 0.62], [0.49, 0.69]]
-    ];
-    const crackCount = dmg > 0.72 ? 5 : dmg > 0.52 ? 4 : dmg > 0.34 ? 3 : dmg > 0.16 ? 2 : 1;
-    const glowingHeat = hpFrac <= 0.30;
-    const heatFlick = glowingHeat ? (0.55 + 0.45 * Math.sin(time * 22 + seed)) : 0;
-
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-    for (let i = 0; i < crackCount; i++) {
-      const pts = cracks[i];
-      // Bright scraped armor highlight edge
-      g.strokeStyle = glowingHeat ? `rgba(255, 165, 64, ${0.75 * heatFlick})` : `rgba(210, 224, 240, ${0.42 + dmg * 0.25})`;
-      g.lineWidth = glowingHeat ? 3.2 : 2.1;
-      g.beginPath();
-      for (let j = 0; j < pts.length; j++) {
-        const px = pts[j][0] * w + 1.2;
-        const py = pts[j][1] * h + 0.8;
-        if (j === 0) g.moveTo(px, py);
-        else g.lineTo(px, py);
-      }
-      g.stroke();
-
-      // Deep dark fissure core (or incandescent crack at critical HP)
-      g.strokeStyle = glowingHeat && i % 2 === 0 ? `rgba(255, 72, 36, ${0.85 * heatFlick})` : `rgba(12, 10, 14, ${0.78 + dmg * 0.2})`;
-      g.lineWidth = glowingHeat ? 1.8 : 1.7;
-      g.beginPath();
-      for (let j = 0; j < pts.length; j++) {
-        const px = pts[j][0] * w;
-        const py = pts[j][1] * h;
-        if (j === 0) g.moveTo(px, py);
-        else g.lineTo(px, py);
-      }
-      g.stroke();
-    }
-
-    // Critical red overheating pulse on armor surface
-    if (hpFrac <= 0.26) {
-      const pulse = 0.08 + 0.16 * Math.abs(Math.sin(time * 12 + seed));
-      g.fillStyle = `rgba(255, 48, 56, ${pulse})`;
+    // Critical overheating glow pulse (no drawn crack lines)
+    if (hpFrac <= 0.28) {
+      const pulse = 0.06 + 0.14 * Math.abs(Math.sin(time * 12 + seed));
+      g.fillStyle = `rgba(255, 56, 48, ${pulse})`;
       g.fillRect(0, 0, w, h);
     }
 
-    // Crackling internal short-circuit arc flash across chassis
-    if (hpFrac <= 0.48 && Math.sin(time * 31 + seed * 7) > (hpFrac <= 0.25 ? 0.45 : 0.78)) {
+    // Brief electrical short-circuit spark across battered armor
+    if (hpFrac <= 0.44 && Math.sin(time * 31 + seed * 7) > (hpFrac <= 0.25 ? 0.5 : 0.8)) {
       const ax = (0.35 + ((Math.floor(time * 17 + seed) * 19) % 30) * 0.01) * w;
       const ay = (0.28 + ((Math.floor(time * 13 + seed) * 23) % 36) * 0.01) * h;
       g.strokeStyle = Math.sin(time * 60) > 0 ? '#7df9ff' : '#ffe066';
       g.lineWidth = 2;
       g.beginPath();
       g.moveTo(ax, ay);
-      g.lineTo(ax + (Math.random() - 0.5) * 22, ay + (Math.random() - 0.5) * 18);
-      g.lineTo(ax + (Math.random() - 0.5) * 28, ay + (Math.random() - 0.5) * 24);
+      g.lineTo(ax + (Math.random() - 0.5) * 20, ay + (Math.random() - 0.5) * 16);
+      g.lineTo(ax + (Math.random() - 0.5) * 24, ay + (Math.random() - 0.5) * 22);
       g.stroke();
     }
 
@@ -467,8 +419,12 @@ const Renderer = (() => {
     const tasks = [
       loadOne('hero', assetMap.hero, true),
       loadOne('portrait', assetMap.portrait, false),
+      loadOne('heroDamaged', assetMap.heroDamaged, true),
+      loadOne('damagedPortrait', assetMap.damagedPortrait, false),
       loadOne('heroAwakened', assetMap.heroAwakened, true),
       loadOne('heroAwakenedPortrait', assetMap.heroAwakenedPortrait, false),
+      loadOne('heroAwakenedDamaged', assetMap.heroAwakenedDamaged, true),
+      loadOne('awakenedDamagedPortrait', assetMap.awakenedDamagedPortrait, false),
       loadOne('zakuWhite', assetMap.zakuWhite, true),
       loadOne('zakuRed', assetMap.zakuRed, true),
       loadOne('zakuGreen', assetMap.zakuGreen, true),
@@ -476,21 +432,32 @@ const Renderer = (() => {
       loadOne('acguy', assetMap.acguy, true),
       loadOne('rx78', assetMap.rx78, true),
       loadOne('rx78Portrait', assetMap.rx78Portrait, false),
+      loadOne('rx78DamagedPortrait', assetMap.rx78DamagedPortrait, false),
       loadOne('rx78Form2', assetMap.rx78Form2, true),
       loadOne('rx78Form2Portrait', assetMap.rx78Form2Portrait, false),
       loadOne('rx78Form3', assetMap.rx78Form3, true),
       loadOne('rx78Form3Portrait', assetMap.rx78Form3Portrait, false),
       loadOne('zakuRedPortrait', assetMap.zakuRedPortrait, false),
+      loadOne('zakuRedDamagedPortrait', assetMap.zakuRedDamagedPortrait, false),
+      loadOne('cometMissile', assetMap.cometMissile, false),
+      loadOne('microMissile', assetMap.microMissile, false),
       loadOne('heroSheet', assetMap.heroSheet, true),
+      loadOne('heroDamagedSheet', assetMap.heroDamagedSheet, true),
       loadOne('heroAwakenedSheet', assetMap.heroAwakenedSheet, true),
+      loadOne('heroAwakenedDamagedSheet', assetMap.heroAwakenedDamagedSheet, true),
       loadOne('heroPowerup', assetMap.heroPowerup, true),
       loadOne('heroAwakenedPowerup', assetMap.heroAwakenedPowerup, true),
       loadOne('zakuGreenSheet', assetMap.zakuGreenSheet, true),
+      loadOne('zakuGreenDamagedSheet', assetMap.zakuGreenDamagedSheet, true),
       loadOne('zakuGoldSheet', assetMap.zakuGoldSheet, true),
       loadOne('zakuWhiteSheet', assetMap.zakuWhiteSheet, true),
+      loadOne('zakuWhiteDamagedSheet', assetMap.zakuWhiteDamagedSheet, true),
       loadOne('acguySheet', assetMap.acguySheet, true),
+      loadOne('acguyDamagedSheet', assetMap.acguyDamagedSheet, true),
       loadOne('zakuRedSheet', assetMap.zakuRedSheet, true),
+      loadOne('zakuRedDamagedSheet', assetMap.zakuRedDamagedSheet, true),
       loadOne('rx78Sheet', assetMap.rx78Sheet, true),
+      loadOne('rx78DamagedSheet', assetMap.rx78DamagedSheet, true),
       loadOne('bgArea1', assetMap.bgArea1, false),
       loadOne('bgArea2', assetMap.bgArea2, false),
       loadOne('bgArea3', assetMap.bgArea3, false)
@@ -1998,7 +1965,7 @@ const Renderer = (() => {
     ctx.translate(0, yOffset);
     ctx.scale((dir > 0 ? -1 : 1) * sx, sy);
     if (tilt) ctx.rotate(-tilt);
-    const hasDamage = opts.hpFrac !== undefined && opts.hpFrac < 0.72;
+    const hasDamage = !opts.skipDecals && opts.hpFrac !== undefined && opts.hpFrac < 0.62;
     if (hasDamage) {
       const cw = Math.max(4, Math.ceil(dw));
       const ch = Math.max(4, Math.ceil(drawH));
@@ -2672,6 +2639,8 @@ const Renderer = (() => {
     ctx.save();
     ctx.translate(p.x + jitterX, p.y + bobY + jitterY);
     ctx.globalAlpha = invulnAlpha;
+    const pDamaged = isDying || pHpFrac < 0.62;
+    const critStagger = pHpFrac <= 0.3 && !isPowerup ? Math.sin(time * 9) * 0.028 : 0;
     if (isPowerup && ((isAwakened && imgs.heroAwakenedPowerup && imgs.heroAwakenedPowerup.complete) || (imgs.heroPowerup && imgs.heroPowerup.complete))) {
       const puKey = (isAwakened && imgs.heroAwakenedPowerup && imgs.heroAwakenedPowerup.complete) ? 'heroAwakenedPowerup' : 'heroPowerup';
       const puH = puKey === 'heroAwakenedPowerup' ? 178 : 114;
@@ -2679,22 +2648,25 @@ const Renderer = (() => {
       const breathS = 1 + Math.sin(time * 22) * 0.018;
       // Front-facing heroic Burning Gundam stance (keep upright symmetric orientation)
       drawSingleSprite(ctx, puKey, puH, p.dir, p.hitFlash > 0, {
-        sx: sx * breathS, sy: sy * (2 - breathS), tilt: 0, yOffset: puYOff, tint: 'gold', tintAlpha: 0.12 + 0.06 * Math.sin(time * 18), hpFrac: pHpFrac, time, seed: 4.2
+        sx: sx * breathS, sy: sy * (2 - breathS), tilt: 0, yOffset: puYOff, tint: 'gold', tintAlpha: 0.12 + 0.06 * Math.sin(time * 18), skipDecals: true, time, seed: 4.2
       });
     } else if (useAwSheet) {
-      drawSheetFrame(ctx, 'heroAwakenedSheet', frameIdx, 23, drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
-        sx, sy, tilt: tilt * 0.45, yOffset: 13, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 3.1
+      const useAwDmg = pDamaged && imgs.heroAwakenedDamagedSheet && imgs.heroAwakenedDamagedSheet.complete;
+      drawSheetFrame(ctx, useAwDmg ? 'heroAwakenedDamagedSheet' : 'heroAwakenedSheet', frameIdx, 23, drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
+        sx, sy, tilt: tilt * 0.45 + critStagger, yOffset: 13, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, skipDecals: useAwDmg, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 3.1
       });
     } else if (isAwakened) {
-      drawSingleSprite(ctx, 'heroAwakened', drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
-        sx, sy, tilt, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 3.1
+      const useAwDmg = pDamaged && imgs.heroAwakenedDamaged && imgs.heroAwakenedDamaged.complete;
+      drawSingleSprite(ctx, useAwDmg ? 'heroAwakenedDamaged' : 'heroAwakened', drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
+        sx, sy, tilt: tilt + critStagger, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, skipDecals: useAwDmg, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 3.1
       });
     } else if (imgs.heroSheet && imgs.heroSheet.complete) {
-      drawSheetFrame(ctx, 'heroSheet', frameIdx, 21, drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
-        sx, sy, tilt, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 1.7
+      const useHeroDmg = pDamaged && imgs.heroDamagedSheet && imgs.heroDamagedSheet.complete;
+      drawSheetFrame(ctx, useHeroDmg ? 'heroDamagedSheet' : 'heroSheet', frameIdx, 21, drawH, p.dir, p.hitFlash > 0 || (isDying && Math.floor(time * 28) % 2 === 0), {
+        sx, sy, tilt: tilt + critStagger, tint: isDying ? 'gold' : tint, tintAlpha: isDying ? 0.5 : tintAlpha, skipDecals: useHeroDmg, hpFrac: isDying ? 0.05 : pHpFrac, time, seed: 1.7
       });
     } else if (imgs.hero && imgs.hero.complete) {
-      const heroImg = imgs.hero;
+      const heroImg = (pDamaged && imgs.heroDamaged && imgs.heroDamaged.complete) ? imgs.heroDamaged : imgs.hero;
       const drawW = 92 * (heroImg.width / heroImg.height);
       ctx.scale(-p.dir * sx, sy);
       ctx.rotate(-tilt);
@@ -2823,10 +2795,11 @@ const Renderer = (() => {
       drawJetPlume(ctx, 18, hover + 34, Math.PI * 0.46, 48, 13, 'blue', time, 0.95);
       const fIdx = e.timer < 0.35 ? (6 + (Math.floor(time * 12) % 3)) : (9 + (Math.floor(time * 8 + e.seed) % 2));
       const eHpFrac = e.maxHp ? e.hp / e.maxHp : 1;
-      drawSheetFrame(ctx, 'zakuGreenSheet', fIdx, 11, 158, e.dir, flash, {
+      const zgDmg = eHpFrac < 0.62 && imgs.zakuGreenDamagedSheet && imgs.zakuGreenDamagedSheet.complete;
+      drawSheetFrame(ctx, zgDmg ? 'zakuGreenDamagedSheet' : 'zakuGreenSheet', fIdx, 11, 158, e.dir, flash, {
         yOffset: hover + 50,
-        tilt: Math.sin(time * 3.4 + e.seed) * 0.08,
-        hpFrac: eHpFrac, time, seed: e.seed
+        tilt: Math.sin(time * 3.4 + e.seed) * 0.08 + (zgDmg ? Math.sin(time * 11 + e.seed) * 0.04 : 0),
+        skipDecals: zgDmg, hpFrac: eHpFrac, time, seed: e.seed
       });
     } else if (e.type === 'met') {
       // Guarding SD Zaku II Trooper (TRUE 1.5x visual height: 148 crouched / 164 open-shoot)
@@ -2839,9 +2812,10 @@ const Renderer = (() => {
       }
       const fIdx = open ? (6 + (Math.floor(time * 12) % 3)) : 1;
       const eHpFrac = e.maxHp ? e.hp / e.maxHp : 1;
-      drawSheetFrame(ctx, 'zakuGreenSheet', fIdx, 11, open ? 164 : 148, e.dir, flash, {
-        tilt: open ? 0.03 : -0.02,
-        hpFrac: eHpFrac, time, seed: e.seed
+      const zgDmg = eHpFrac < 0.62 && imgs.zakuGreenDamagedSheet && imgs.zakuGreenDamagedSheet.complete;
+      drawSheetFrame(ctx, zgDmg ? 'zakuGreenDamagedSheet' : 'zakuGreenSheet', fIdx, 11, open ? 164 : 148, e.dir, flash, {
+        tilt: (open ? 0.03 : -0.02) + (zgDmg ? Math.sin(time * 10 + e.seed) * 0.03 : 0),
+        skipDecals: zgDmg, hpFrac: eHpFrac, time, seed: e.seed
       });
       if (!open) {
         ctx.strokeStyle = 'rgba(255, 209, 102, 0.82)';
@@ -2859,8 +2833,10 @@ const Renderer = (() => {
       ctx.ellipse(0, 1, 66, 11, 0, 0, Math.PI * 2);
       ctx.fill();
       const fIdx = e.timer < 0.55 ? (6 + (Math.floor(time * 9) % 3)) : (2 + (Math.floor(time * 8 + e.seed) % 4));
-      drawSheetFrame(ctx, 'zakuWhiteSheet', fIdx, 9, 182, e.dir, flash, {
-        hpFrac: e.maxHp ? e.hp / e.maxHp : 1, time, seed: e.seed
+      const eHpFrac = e.maxHp ? e.hp / e.maxHp : 1;
+      const zwDmg = eHpFrac < 0.62 && imgs.zakuWhiteDamagedSheet && imgs.zakuWhiteDamagedSheet.complete;
+      drawSheetFrame(ctx, zwDmg ? 'zakuWhiteDamagedSheet' : 'zakuWhiteSheet', fIdx, 9, 182, e.dir, flash, {
+        skipDecals: zwDmg, hpFrac: eHpFrac, time, seed: e.seed
       });
       if (!e.shieldBroken) {
         ctx.save();
@@ -2887,14 +2863,18 @@ const Renderer = (() => {
       const fIdx = !e.grounded
         ? (e.vy < 0 ? 2 : 3)
         : (e.timer < 0.32 ? 1 : (4 + (Math.floor(time * 9 + e.seed) % 4)));
-      drawSheetFrame(ctx, 'acguySheet', fIdx, 10, 158, e.dir, flash, {
-        hpFrac: e.maxHp ? e.hp / e.maxHp : 1, time, seed: e.seed
+      const eHpFrac = e.maxHp ? e.hp / e.maxHp : 1;
+      const acDmg = eHpFrac < 0.62 && imgs.acguyDamagedSheet && imgs.acguyDamagedSheet.complete;
+      drawSheetFrame(ctx, acDmg ? 'acguyDamagedSheet' : 'acguySheet', fIdx, 10, 158, e.dir, flash, {
+        skipDecals: acDmg, hpFrac: eHpFrac, time, seed: e.seed
       });
     } else if (e.type === 'turret') {
       // Perched SD Acguy Missile Pod on gantry ceiling (TRUE 1.5x visual height: drawH 140, 10-frame sheet!)
       const fIdx = e.timer < 0.38 ? (8 + (Math.floor(time * 10) % 2)) : (4 + (Math.floor(time * 5 + e.seed) % 4));
-      drawSheetFrame(ctx, 'acguySheet', fIdx, 10, 140, e.dir, flash, {
-        yOffset: 108, hpFrac: e.maxHp ? e.hp / e.maxHp : 1, time, seed: e.seed
+      const eHpFrac = e.maxHp ? e.hp / e.maxHp : 1;
+      const acDmg = eHpFrac < 0.62 && imgs.acguyDamagedSheet && imgs.acguyDamagedSheet.complete;
+      drawSheetFrame(ctx, acDmg ? 'acguyDamagedSheet' : 'acguySheet', fIdx, 10, 140, e.dir, flash, {
+        yOffset: 108, skipDecals: acDmg, hpFrac: eHpFrac, time, seed: e.seed
       });
     } else if (e.type === 'antiEddie') {
       // Fleeing Golden Ace SD Zaku II (TRUE 1.5x visual height: drawH 162)
@@ -2931,7 +2911,7 @@ const Renderer = (() => {
     ctx.scale((dir > 0 ? -1 : 1) * sx, sy);
     if (tilt) ctx.rotate(-tilt);
 
-    const hasDamage = opts.hpFrac !== undefined && opts.hpFrac < 0.72;
+    const hasDamage = !opts.skipDecals && opts.hpFrac !== undefined && opts.hpFrac < 0.62;
     if (hasDamage) {
       const cw = Math.max(4, Math.ceil(dw));
       const ch = Math.max(4, Math.ceil(drawH));
@@ -3100,10 +3080,12 @@ const Renderer = (() => {
       } else if (Math.abs(Math.cos(time * (b.overrideActive ? 2.1 : 1.45))) > 0.65) {
         fIdx = 4 + (Math.floor(time * 14) % 3);
       }
-      drawSheetFrame(ctx, 'zakuRedSheet', fIdx, 13, 198, b.dir, flash, {
+      const zrHpFrac = b.maxHp ? b.hp / b.maxHp : 1;
+      const zrDmg = zrHpFrac < 0.62 && imgs.zakuRedDamagedSheet && imgs.zakuRedDamagedSheet.complete;
+      drawSheetFrame(ctx, zrDmg ? 'zakuRedDamagedSheet' : 'zakuRedSheet', fIdx, 13, 198, b.dir, flash, {
         yOffset: hover + 4,
-        tilt: Math.sin(time * 3.2) * 0.06,
-        hpFrac: b.maxHp ? b.hp / b.maxHp : 1, time, seed: 3.1
+        tilt: Math.sin(time * 3.2) * 0.06 + (zrDmg ? Math.sin(time * 9.5) * 0.025 : 0),
+        skipDecals: zrDmg, hpFrac: zrHpFrac, time, seed: 3.1
       });
 
       for (let i = 0; i < b.orbCount; i++) {
@@ -3302,8 +3284,10 @@ const Renderer = (() => {
       const jx = isTransforming ? (Math.random() - 0.5) * 12 : 0;
       ctx.save();
       ctx.translate(jx, 0);
-      drawSheetFrame(ctx, 'rx78Sheet', fIdx, 13, 220, b.dir, flash || (isTransforming && Math.floor(time * 24) % 2 === 0), {
-        hpFrac: b.maxHp ? b.hp / b.maxHp : 1, time, seed: 5.3
+      const rxHpFrac = b.maxHp ? b.hp / b.maxHp : 1;
+      const rxDmg = rxHpFrac < 0.62 && imgs.rx78DamagedSheet && imgs.rx78DamagedSheet.complete;
+      drawSheetFrame(ctx, rxDmg ? 'rx78DamagedSheet' : 'rx78Sheet', fIdx, 13, 220, b.dir, flash || (isTransforming && Math.floor(time * 24) % 2 === 0), {
+        skipDecals: rxDmg, hpFrac: rxHpFrac, time, seed: 5.3
       });
       ctx.restore();
 
@@ -3414,19 +3398,45 @@ const Renderer = (() => {
         ctx.rotate(ang);
         drawCrescentWaveProjectile(ctx, pr, time);
       } else if (pr.kind === 'astro') {
-        // Zaku Comet homing missile!
+        // Textured SD-Gundam Zaku Comet homing missile with dynamic thruster plume!
         ctx.rotate(Math.atan2(pr.vy, pr.vx));
-        ctx.fillStyle = '#ff5964';
+        const flick = 0.85 + Math.sin(time * 48 + (pr.x || 0) * 0.2) * 0.22;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        // Warm propulsion aura behind the brass exhaust bell
+        const tg = ctx.createRadialGradient(-26, 0, 2, -28, 0, 26 * flick);
+        tg.addColorStop(0, 'rgba(255, 252, 220, 0.92)');
+        tg.addColorStop(0.45, 'rgba(255, 132, 48, 0.68)');
+        tg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = tg;
         ctx.beginPath();
-        ctx.roundRect(-14, -6, 26, 12, 5);
+        ctx.arc(-28, 0, 26 * flick, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#ffd166';
+        ctx.restore();
+        // Flickering layered exhaust jet flame
+        const flameL = (18 + Math.random() * 12) * flick;
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.88)';
         ctx.beginPath();
-        ctx.moveTo(12, -6); ctx.lineTo(22, 0); ctx.lineTo(12, 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(-20 - Math.random() * 5, -2.5, 8, 5);
+        ctx.moveTo(-22, -6.5); ctx.lineTo(-22 - flameL * 1.15, 0); ctx.lineTo(-22, 6.5);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.95)';
+        ctx.beginPath();
+        ctx.moveTo(-22, -4.5); ctx.lineTo(-22 - flameL * 0.85, 0); ctx.lineTo(-22, 4.5);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fffef2';
+        ctx.beginPath();
+        ctx.moveTo(-21, -2.5); ctx.lineTo(-21 - flameL * 0.45, 0); ctx.lineTo(-21, 2.5);
+        ctx.closePath(); ctx.fill();
+        // Hand-illustrated cel-shaded Zaku Comet missile sprite!
+        const cm = imgs.cometMissile;
+        if (cm && cm.complete && cm.naturalWidth) {
+          const mw = 54;
+          const mh = mw * (cm.height / cm.width);
+          ctx.drawImage(cm, -mw * 0.48, -mh * 0.5, mw, mh);
+        } else {
+          ctx.fillStyle = '#ff5964';
+          ctx.beginPath(); ctx.roundRect(-14, -6, 26, 12, 5); ctx.fill();
+        }
       }
     } else {
       if (pr.kind === 'firework') {
@@ -3459,19 +3469,27 @@ const Renderer = (() => {
         ctx.roundRect(-52, -3.5, 96, 7, 4);
         ctx.fill();
       } else if (pr.kind === 'missile') {
-        // Form 2 forearm pod homing micro-missile
+        // Textured Form 2 forearm pod homing micro-missile!
         ctx.rotate(Math.atan2(pr.vy, pr.vx));
-        ctx.fillStyle = '#475569';
+        const flick = 0.85 + Math.sin(time * 42 + (pr.x || 0) * 0.3) * 0.2;
+        const fl = (14 + Math.random() * 8) * flick;
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.86)';
         ctx.beginPath();
-        ctx.roundRect(-13, -5, 22, 10, 3);
-        ctx.fill();
-        ctx.fillStyle = '#f59e0b';
-        ctx.beginPath();
-        ctx.moveTo(9, -5); ctx.lineTo(18, 0); ctx.lineTo(9, 5);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(-18, -4.5); ctx.lineTo(-18 - fl, 0); ctx.lineTo(-18, 4.5);
+        ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#fef3c7';
-        ctx.fillRect(-19 - Math.random() * 5, -2.5, 7, 5);
+        ctx.beginPath();
+        ctx.moveTo(-17, -2.5); ctx.lineTo(-17 - fl * 0.52, 0); ctx.lineTo(-17, 2.5);
+        ctx.closePath(); ctx.fill();
+        const mm = imgs.microMissile || imgs.cometMissile;
+        if (mm && mm.complete && mm.naturalWidth) {
+          const mw = 42;
+          const mh = mw * (mm.height / mm.width);
+          ctx.drawImage(mm, -mw * 0.48, -mh * 0.5, mw, mh);
+        } else {
+          ctx.fillStyle = '#475569';
+          ctx.beginPath(); ctx.roundRect(-13, -5, 22, 10, 3); ctx.fill();
+        }
       } else if (pr.kind === 'floorWave') {
         // Form 2 rolling molten ground shockwave crest
         const h = 42 + Math.sin(time * 24) * 5;
@@ -4259,12 +4277,25 @@ const Renderer = (() => {
   return {
     initAssets,
     getPattern,
-    getPortrait: (awakened = false) => (awakened && imgs.heroAwakenedPortrait && imgs.heroAwakenedPortrait.complete) ? imgs.heroAwakenedPortrait : imgs.portrait,
+    getPortrait: (awakened = false, hpFrac = 1) => {
+      const dmg = hpFrac < 0.62;
+      if (awakened) {
+        if (dmg && imgs.awakenedDamagedPortrait && imgs.awakenedDamagedPortrait.complete) return imgs.awakenedDamagedPortrait;
+        if (imgs.heroAwakenedPortrait && imgs.heroAwakenedPortrait.complete) return imgs.heroAwakenedPortrait;
+      }
+      if (dmg && imgs.damagedPortrait && imgs.damagedPortrait.complete) return imgs.damagedPortrait;
+      return imgs.portrait;
+    },
     getHero: (awakened = false) => (awakened && imgs.heroAwakened && imgs.heroAwakened.complete) ? imgs.heroAwakened : imgs.hero,
-    getBossPortrait: (kind, form = 1) => {
-      if (kind === 'astro') return imgs.zakuRedPortrait;
+    getBossPortrait: (kind, form = 1, hpFrac = 1) => {
+      const dmg = hpFrac < 0.62;
+      if (kind === 'astro') {
+        if (dmg && imgs.zakuRedDamagedPortrait && imgs.zakuRedDamagedPortrait.complete) return imgs.zakuRedDamagedPortrait;
+        return imgs.zakuRedPortrait;
+      }
       if (form === 3) return imgs.rx78Form3Portrait || imgs.rx78Portrait;
       if (form === 2) return imgs.rx78Form2Portrait || imgs.rx78Portrait;
+      if (dmg && imgs.rx78DamagedPortrait && imgs.rx78DamagedPortrait.complete) return imgs.rx78DamagedPortrait;
       return imgs.rx78Portrait;
     },
     drawBackground,

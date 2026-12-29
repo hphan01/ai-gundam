@@ -10,8 +10,12 @@ def b64(name):
 
 hero_b64 = b64('gundam_hero.webp')
 port_b64 = b64('gundam_portrait.webp')
+hero_dmg_b64 = b64('gundam_hero_damaged.webp')
+dmg_port_b64 = b64('gundam_damaged_portrait.webp')
 hero_aw_b64 = b64('gundam_awakened.webp')
 hero_aw_port_b64 = b64('gundam_awakened_portrait.webp')
+hero_aw_dmg_b64 = b64('gundam_awakened_damaged.webp')
+aw_dmg_port_b64 = b64('gundam_awakened_damaged_portrait.webp')
 zw_b64 = b64('zaku_white.webp')
 zr_b64 = b64('zaku_red.webp')
 zg_b64 = b64('zaku_green.webp')
@@ -19,22 +23,33 @@ zgold_b64 = b64('zaku_gold.webp')
 acguy_b64 = b64('acguy.webp')
 rx78_b64 = b64('rx78_boss.webp')
 rx_port_b64 = b64('rx78_portrait.webp')
+rx_dmg_port_b64 = b64('rx78_damaged_portrait.webp')
 rx_f2_b64 = b64('rx78_form2.webp')
 rx_f2_port_b64 = b64('rx78_form2_portrait.webp')
 rx_f3_b64 = b64('rx78_form3.webp')
 rx_f3_port_b64 = b64('rx78_form3_portrait.webp')
 zr_port_b64 = b64('zaku_red_portrait.webp')
+zr_dmg_port_b64 = b64('zaku_red_damaged_portrait.webp')
+comet_missile_b64 = b64('comet_missile.webp')
+micro_missile_b64 = b64('micro_missile.webp')
 
 hero_sheet_b64 = b64('sheets/hero_sheet.webp')
+hero_dmg_sheet_b64 = b64('sheets/hero_damaged_sheet.webp')
 hero_aw_sheet_b64 = b64('sheets/hero_awakened_sheet.webp')
+hero_aw_dmg_sheet_b64 = b64('sheets/hero_awakened_damaged_sheet.webp')
 hero_powerup_b64 = b64('sheets/hero_powerup.webp')
 hero_aw_powerup_b64 = b64('sheets/hero_awakened_powerup.webp')
 zg_sheet_b64 = b64('sheets/zaku_green_sheet.webp')
+zg_dmg_sheet_b64 = b64('sheets/zaku_green_damaged_sheet.webp')
 zgold_sheet_b64 = b64('sheets/zaku_gold_sheet.webp')
 zw_sheet_b64 = b64('sheets/zaku_white_sheet.webp')
+zw_dmg_sheet_b64 = b64('sheets/zaku_white_damaged_sheet.webp')
 acguy_sheet_b64 = b64('sheets/acguy_sheet.webp')
+acguy_dmg_sheet_b64 = b64('sheets/acguy_damaged_sheet.webp')
 zr_sheet_b64 = b64('sheets/zaku_red_sheet.webp')
+zr_dmg_sheet_b64 = b64('sheets/zaku_red_damaged_sheet.webp')
 rx78_sheet_b64 = b64('sheets/rx78_sheet.webp')
+rx78_dmg_sheet_b64 = b64('sheets/rx78_damaged_sheet.webp')
 bg1_b64 = b64('bg_area1.webp')
 bg2_b64 = b64('bg_area2.webp')
 bg3_b64 = b64('bg_area3.webp')
@@ -288,8 +303,12 @@ html = f"""<!DOCTYPE html>
     window.GAME_ASSETS = {{
       hero: "data:image/webp;base64,{hero_b64}",
       portrait: "data:image/webp;base64,{port_b64}",
+      heroDamaged: "data:image/webp;base64,{hero_dmg_b64}",
+      damagedPortrait: "data:image/webp;base64,{dmg_port_b64}",
       heroAwakened: "data:image/webp;base64,{hero_aw_b64}",
       heroAwakenedPortrait: "data:image/webp;base64,{hero_aw_port_b64}",
+      heroAwakenedDamaged: "data:image/webp;base64,{hero_aw_dmg_b64}",
+      awakenedDamagedPortrait: "data:image/webp;base64,{aw_dmg_port_b64}",
       zakuWhite: "data:image/webp;base64,{zw_b64}",
       zakuRed: "data:image/webp;base64,{zr_b64}",
       zakuGreen: "data:image/webp;base64,{zg_b64}",
@@ -297,21 +316,32 @@ html = f"""<!DOCTYPE html>
       acguy: "data:image/webp;base64,{acguy_b64}",
       rx78: "data:image/webp;base64,{rx78_b64}",
       rx78Portrait: "data:image/webp;base64,{rx_port_b64}",
+      rx78DamagedPortrait: "data:image/webp;base64,{rx_dmg_port_b64}",
       rx78Form2: "data:image/webp;base64,{rx_f2_b64}",
       rx78Form2Portrait: "data:image/webp;base64,{rx_f2_port_b64}",
       rx78Form3: "data:image/webp;base64,{rx_f3_b64}",
       rx78Form3Portrait: "data:image/webp;base64,{rx_f3_port_b64}",
       zakuRedPortrait: "data:image/webp;base64,{zr_port_b64}",
+      zakuRedDamagedPortrait: "data:image/webp;base64,{zr_dmg_port_b64}",
+      cometMissile: "data:image/webp;base64,{comet_missile_b64}",
+      microMissile: "data:image/webp;base64,{micro_missile_b64}",
       heroSheet: "data:image/webp;base64,{hero_sheet_b64}",
+      heroDamagedSheet: "data:image/webp;base64,{hero_dmg_sheet_b64}",
       heroAwakenedSheet: "data:image/webp;base64,{hero_aw_sheet_b64}",
+      heroAwakenedDamagedSheet: "data:image/webp;base64,{hero_aw_dmg_sheet_b64}",
       heroPowerup: "data:image/webp;base64,{hero_powerup_b64}",
       heroAwakenedPowerup: "data:image/webp;base64,{hero_aw_powerup_b64}",
       zakuGreenSheet: "data:image/webp;base64,{zg_sheet_b64}",
+      zakuGreenDamagedSheet: "data:image/webp;base64,{zg_dmg_sheet_b64}",
       zakuGoldSheet: "data:image/webp;base64,{zgold_sheet_b64}",
       zakuWhiteSheet: "data:image/webp;base64,{zw_sheet_b64}",
+      zakuWhiteDamagedSheet: "data:image/webp;base64,{zw_dmg_sheet_b64}",
       acguySheet: "data:image/webp;base64,{acguy_sheet_b64}",
+      acguyDamagedSheet: "data:image/webp;base64,{acguy_dmg_sheet_b64}",
       zakuRedSheet: "data:image/webp;base64,{zr_sheet_b64}",
+      zakuRedDamagedSheet: "data:image/webp;base64,{zr_dmg_sheet_b64}",
       rx78Sheet: "data:image/webp;base64,{rx78_sheet_b64}",
+      rx78DamagedSheet: "data:image/webp;base64,{rx78_dmg_sheet_b64}",
       bgArea1: "data:image/webp;base64,{bg1_b64}",
       bgArea2: "data:image/webp;base64,{bg2_b64}",
       bgArea3: "data:image/webp;base64,{bg3_b64}"

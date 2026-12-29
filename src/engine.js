@@ -3371,6 +3371,29 @@ const Game = (() => {
         const ux = pr.vx / sp, uy = pr.vy / sp;
         const spread = (Math.random() - 0.5) * 32;
         addParticles(pr.x - ux * 18 - uy * spread, pr.y - uy * 18 + ux * spread, 1, '#ffd166', 90, 4, 0.22, 0);
+      } else if (pr.kind === 'astro' || pr.kind === 'missile') {
+        const sp = Math.hypot(pr.vx, pr.vy) || 1;
+        const ux = pr.vx / sp, uy = pr.vy / sp;
+        const tail = pr.kind === 'astro' ? 28 : 20;
+        const tx = pr.x - ux * tail;
+        const ty = pr.y - uy * tail;
+        if (Math.random() < 0.85) {
+          particles.push({
+            x: tx + (Math.random() - 0.5) * 6,
+            y: ty + (Math.random() - 0.5) * 6,
+            vx: -ux * (35 + Math.random() * 40) + (Math.random() - 0.5) * 28,
+            vy: -uy * (35 + Math.random() * 40) + (Math.random() - 0.5) * 28 - 10,
+            size: pr.kind === 'astro' ? (5 + Math.random() * 5) : (3.5 + Math.random() * 4),
+            color: Math.random() < 0.35 ? '#fb923c' : '#cbd5e1',
+            life: 0.30 + Math.random() * 0.2,
+            age: 0,
+            grav: -18,
+            drag: 2.2
+          });
+        }
+        if (pr.kind === 'astro' && Math.random() < 0.55) {
+          addParticles(tx, ty, 1, Math.random() < 0.5 ? '#fde047' : '#ff6b4a', 75, 2.8, 0.18, 0);
+        }
       }
 
       let removed = false;
@@ -4081,34 +4104,16 @@ const Game = (() => {
     ctx.fillStyle = portBg;
     ctx.fill();
 
-    const port = Renderer.getPortrait(p.awakened);
+    const port = Renderer.getPortrait(p.awakened, hpFrac);
     if (port && port.complete) {
       ctx.save();
       traceHexPortrait();
       ctx.clip();
       ctx.drawImage(port, 12, 17, 84, 84);
-      // Mirror visible battle damage onto HUD portrait as HP drops
-      if (hpFrac < 0.72) {
-        const d = Math.min(1, (0.72 - hpFrac) / 0.62);
-        const pg = ctx.createRadialGradient(60, 56, 4, 54, 58, 46);
-        pg.addColorStop(0, `rgba(24, 14, 10, ${0.44 * d})`);
-        pg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = pg;
-        ctx.fillRect(14, 18, 84, 90);
-        ctx.strokeStyle = hpFrac <= 0.28
-          ? `rgba(255, 84, 56, ${0.7 + 0.3 * Math.sin(worldTime * 18)})`
-          : `rgba(18, 14, 18, ${0.65 + 0.3 * d})`;
-        ctx.lineWidth = 1.9;
-        ctx.beginPath();
-        ctx.moveTo(64, 24); ctx.lineTo(52, 38); ctx.lineTo(58, 48); ctx.lineTo(48, 60);
-        if (hpFrac <= 0.45) {
-          ctx.moveTo(26, 56); ctx.lineTo(38, 68); ctx.lineTo(32, 82);
-        }
-        ctx.stroke();
-        if (hpFrac <= 0.26) {
-          ctx.fillStyle = `rgba(255, 48, 56, ${0.14 + 0.12 * Math.abs(Math.sin(worldTime * 14))})`;
-          ctx.fillRect(14, 18, 84, 90);
-        }
+      // Critical HP alert pulse only (battle damage is baked directly into the redrawn damaged portrait!)
+      if (hpFrac <= 0.26) {
+        ctx.fillStyle = `rgba(255, 48, 56, ${0.14 + 0.12 * Math.abs(Math.sin(worldTime * 14))})`;
+        ctx.fillRect(12, 17, 84, 84);
       }
       ctx.restore();
     }
@@ -4526,7 +4531,7 @@ const Game = (() => {
       }
 
       // Faceted white-rimmed Boss Portrait badge (updates dynamically per evolution form!)
-      const bPort = Renderer.getBossPortrait(boss.kind, bForm);
+      const bPort = Renderer.getBossPortrait(boss.kind, bForm, boss.maxHp ? boss.hp / boss.maxHp : 1);
       if (bPort && bPort.complete) {
         const bPts = [
           [bx0 - 58, 18], [bx0 - 24, 12], [bx0 - 10, 26],
