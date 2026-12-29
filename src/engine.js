@@ -24,6 +24,8 @@ const Game = (() => {
   const touchOverrideBtn = document.getElementById('touch-override');
   const touchWeaponBtn = document.getElementById('touch-weapon');
   const touchWeaponLabel = document.getElementById('touch-weapon-label');
+  const rotateOverlayEl = document.getElementById('rotate-overlay');
+  const rotateLockBtn = document.getElementById('rotate-lock-btn');
   const rotateHintEl = document.getElementById('rotate-hint');
   const rotateDismissBtn = document.getElementById('rotate-dismiss-btn');
 
@@ -94,7 +96,9 @@ const Game = (() => {
     ('ontouchstart' in window) ||
     (navigator.maxTouchPoints > 0)
   );
+  const isMobileContext = isTouchDevice || /Mobi|Android|iPhone|iPad|iPod|Silk|Kindle/i.test(navigator.userAgent || '');
   let touchEnabled = isTouchDevice;
+  let portraitDismissed = false;
   const dpadState = { left: false, right: false, up: false, down: false };
   let touchActionMode = 'fire'; // 'fire' | 'special'
   let canvasAimTouchId = null;
@@ -140,6 +144,51 @@ const Game = (() => {
     }
     if (!show) clearTouchInputs();
     else syncTouchActionState();
+  }
+
+  function isPortraitMobileViewport() {
+    const portrait = window.innerHeight > window.innerWidth;
+    if (!portrait) return false;
+    return isMobileContext || window.innerWidth <= 900;
+  }
+
+  function syncOrientationPrompt() {
+    const showPortrait = isPortraitMobileViewport();
+    if (!showPortrait) {
+      if (rotateOverlayEl) rotateOverlayEl.classList.add('hidden');
+      if (rotateHintEl) rotateHintEl.classList.add('hidden');
+      return;
+    }
+    if (!portraitDismissed && mode === 'playing') {
+      clearAllInputs();
+    }
+    if (rotateOverlayEl) rotateOverlayEl.classList.toggle('hidden', portraitDismissed);
+    if (rotateHintEl) rotateHintEl.classList.toggle('hidden', !portraitDismissed);
+  }
+
+  async function tryForceLandscape() {
+    let locked = false;
+    try {
+      const rootEl = document.documentElement;
+      if (rootEl && !document.fullscreenElement) {
+        const reqFs = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+        if (typeof reqFs === 'function') {
+          await reqFs.call(rootEl);
+        }
+      }
+    } catch (_) {
+      // Fullscreen may be blocked in iframes or unsupported on iOS Safari
+    }
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        await screen.orientation.lock('landscape');
+        locked = true;
+      }
+    } catch (_) {
+      // Orientation lock unsupported; visual rotate prompt stays active
+    }
+    syncOrientationPrompt();
+    return locked;
   }
 
   function clearTouchInputs() {
@@ -209,6 +258,7 @@ const Game = (() => {
     seedFireworks(6);
     bindEvents();
     syncTouchControlsVisibility();
+    syncOrientationPrompt();
     requestAnimationFrame(loop);
   }
 
@@ -502,6 +552,7 @@ const Game = (() => {
 
   function startGame() {
     AudioSys.ensure();
+    if (isMobileContext) tryForceLandscape();
     titleScreen.classList.add('hidden');
     pauseScreen.classList.add('hidden');
     clearScreen.classList.add('hidden');
@@ -511,6 +562,7 @@ const Game = (() => {
     mode = 'playing';
     clearAllInputs();
     syncTouchControlsVisibility();
+    syncOrientationPrompt();
     resetStage(true);
   }
 
@@ -617,10 +669,32 @@ const Game = (() => {
         syncTouchControlsVisibility();
       });
     }
-    if (rotateDismissBtn && rotateHintEl) {
-      rotateDismissBtn.addEventListener('click', () => {
-        rotateHintEl.classList.add('hidden');
+    if (rotateLockBtn) {
+      rotateLockBtn.addEventListener('click', () => {
+        AudioSys.ensure();
+        tryForceLandscape();
       });
+    }
+    if (rotateDismissBtn) {
+      rotateDismissBtn.addEventListener('click', () => {
+        portraitDismissed = true;
+        syncOrientationPrompt();
+      });
+    }
+    if (rotateHintEl) {
+      rotateHintEl.addEventListener('click', async () => {
+        AudioSys.ensure();
+        const locked = await tryForceLandscape();
+        if (!locked && isPortraitMobileViewport()) {
+          portraitDismissed = false;
+          syncOrientationPrompt();
+        }
+      });
+    }
+    window.addEventListener('resize', syncOrientationPrompt);
+    window.addEventListener('orientationchange', syncOrientationPrompt);
+    if (screen.orientation && typeof screen.orientation.addEventListener === 'function') {
+      screen.orientation.addEventListener('change', syncOrientationPrompt);
     }
     muteBtn.addEventListener('click', () => {
       const m = AudioSys.toggleMute();

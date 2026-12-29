@@ -80,6 +80,7 @@ html = f"""<!DOCTYPE html>
   <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,{fav32_b64}" />
   <link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,{fav64_b64}" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
 
   <!-- OpenGraph Social Share Card -->
   <meta property="og:type" content="website" />
@@ -339,11 +340,43 @@ html = f"""<!DOCTYPE html>
       </div>
     </div>
 
-    <!-- Subtle portrait rotate prompt for phones -->
-    <div id="rotate-hint" class="hidden" role="status">
-      <span>↻ Rotate to landscape for best controls</span>
-      <button type="button" id="rotate-dismiss-btn" aria-label="Dismiss rotate hint">✕</button>
+    <!-- Full Portrait Mobile Rotate Prompt with Animated Rotating Device Icon -->
+    <div id="rotate-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rotate-title">
+      <div class="rotate-card">
+        <div class="rotate-icon-stage" aria-hidden="true">
+          <svg class="rotate-arrows-svg" viewBox="0 0 120 120" fill="none">
+            <path d="M24 44 A40 40 0 0 1 76 22" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="6 5" />
+            <path d="M71 15 L81 23 L70 28" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M96 76 A40 40 0 0 1 44 98" stroke="#58f5cb" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="6 5" />
+            <path d="M49 105 L39 97 L50 92" stroke="#58f5cb" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <div class="rotate-phone-glyph">
+            <div class="rotate-phone-speaker"></div>
+            <div class="rotate-phone-screen">
+              <span>16:9</span>
+            </div>
+            <div class="rotate-phone-bar"></div>
+          </div>
+        </div>
+        <h2 id="rotate-title">ROTATE TO LANDSCAPE</h2>
+        <p>Turn your device sideways for widescreen mecha combat and full dual-thumb arcade controls.</p>
+        <div class="rotate-actions">
+          <button type="button" id="rotate-lock-btn" class="btn-primary">⟳ Switch to Landscape</button>
+          <button type="button" id="rotate-dismiss-btn" class="btn-secondary">Continue in Portrait</button>
+        </div>
+      </div>
     </div>
+
+    <!-- Compact Floating Rotate Icon Badge (shown after dismissing modal while still portrait) -->
+    <button type="button" id="rotate-hint" class="hidden" aria-label="Rotate device to landscape">
+      <svg class="mini-rotate-svg" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <rect x="8" y="3" width="12" height="22" rx="2.5" stroke="#ffd166" stroke-width="2" />
+        <line x1="12" y1="21.5" x2="16" y2="21.5" stroke="#ffd166" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M4 12 C3 7 6 3 10 2.5" stroke="#58f5cb" stroke-width="2" stroke-linecap="round" />
+        <path d="M2 10 L4.2 13 L6.8 10.6" stroke="#58f5cb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span>ROTATE TO LANDSCAPE</span>
+    </button>
   </div>
 
   <script>

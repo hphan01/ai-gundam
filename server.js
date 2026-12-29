@@ -38,7 +38,7 @@ function sendIndexWithMeta(req, res) {
   res.type('html').send(html);
 }
 
-// Root-level favicons & touch icons for browsers and mobile home-screen shortcuts
+// Root-level favicons, touch icons & landscape web app manifest
 app.get('/favicon.ico', (_req, res) => {
   res.sendFile(path.join(__dirname, 'assets', 'favicon.ico'));
 });
@@ -47,6 +47,22 @@ app.get('/apple-touch-icon.png', (_req, res) => {
 });
 app.get('/apple-touch-icon-precomposed.png', (_req, res) => {
   res.sendFile(path.join(__dirname, 'assets', 'apple-touch-icon.png'));
+});
+app.get('/manifest.webmanifest', (_req, res) => {
+  res.type('application/manifest+json').json({
+    name: 'Gundam - DUSTIN OVERRIDE',
+    short_name: 'DUSTIN OVERRIDE',
+    description: 'Fast-paced 2D Gundam action side-scroller with Charge Shot, Katana Wave deflect, and Dual Override.',
+    start_url: '/',
+    display: 'fullscreen',
+    orientation: 'landscape',
+    background_color: '#0b172a',
+    theme_color: '#0b172a',
+    icons: [
+      { src: '/assets/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+      { src: '/assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+    ]
+  });
 });
 
 // Serve static assets referenced from the repository (index.html is self-contained)
