@@ -403,65 +403,90 @@ const Game = (() => {
     }
   }
 
-  function spawnMechExplosion(x, y, scale = 1, shardColors = ['#e2e8f0', '#94a3b8', '#b91c1c', '#d97706']) {
-    // Primary core fireball + offset secondary fireballs
-    blasts.push({ x, y, r0: 8 * scale, r1: 88 * scale, age: 0, life: 0.48, smoke: false });
-    const subCount = Math.round(4 * scale + 2);
+  function spawnMechExplosion(x, y, scale = 1, _shardColors = null) {
+    // 1. Instant blinding detonation flash core
+    blasts.push({ x, y, r0: 14 * scale, r1: 112 * scale, age: 0, life: 0.16, smoke: false, flash: true });
+
+    // 2. Classic billowing cauliflower bomb fireball (tight overlapping fiery lobes)
+    blasts.push({ x, y, r0: 12 * scale, r1: 82 * scale, age: 0, life: 0.46, smoke: false });
+    const subCount = Math.round(5 * scale + 3);
     for (let i = 0; i < subCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const dist = (12 + Math.random() * 34) * scale;
+      const a = (i / subCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.55;
+      const dist = (14 + Math.random() * 30) * scale;
       blasts.push({
         x: x + Math.cos(a) * dist,
-        y: y + Math.sin(a) * dist,
-        r0: 6 * scale,
-        r1: (44 + Math.random() * 28) * scale,
-        age: -0.04 * i,
+        y: y + Math.sin(a) * dist - 4 * scale,
+        r0: 10 * scale,
+        r1: (44 + Math.random() * 26) * scale,
+        age: -0.025 * (i % 4),
         life: 0.42 + Math.random() * 0.24,
         smoke: false
       });
     }
-    // Thick rolling dark soot clouds drifting upward
-    const smokeCount = Math.round(5 * scale + 3);
+
+    // 3. Heavy rising charcoal/soot bomb smoke plume
+    const smokeCount = Math.round(7 * scale + 4);
     for (let i = 0; i < smokeCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const dist = Math.random() * 40 * scale;
+      const dist = (8 + Math.random() * 38) * scale;
       blasts.push({
         x: x + Math.cos(a) * dist,
-        y: y + Math.sin(a) * dist - 8 * scale,
-        r0: 14 * scale,
-        r1: (54 + Math.random() * 36) * scale,
-        age: -0.06 - Math.random() * 0.14,
-        life: 0.95 + Math.random() * 0.55,
+        y: y + Math.sin(a) * dist - (6 + Math.random() * 14) * scale,
+        r0: 16 * scale,
+        r1: (54 + Math.random() * 38) * scale,
+        age: -0.07 - Math.random() * 0.14,
+        life: 0.9 + Math.random() * 0.65,
         smoke: true
       });
     }
-    // Expanding shockwave rings
-    shockwaves.push({ x, y, r0: 12 * scale, r1: 128 * scale, age: 0, life: 0.36, color: '#fff3c4', lw: 10 * scale });
-    shockwaves.push({ x, y, r0: 6 * scale, r1: 168 * scale, age: 0.02, life: 0.52, color: '#e88a3a', lw: 5 * scale });
 
-    // Tumbling angular armor debris shards with bounce physics
-    const shardCount = Math.round(12 * scale + 4);
-    for (let i = 0; i < shardCount; i++) {
-      const a = -Math.PI * 0.9 + Math.random() * Math.PI * 0.8 + (Math.random() < 0.3 ? Math.PI : 0);
-      const sp = (190 + Math.random() * 360) * Math.sqrt(scale);
-      debris.push({
-        x: x + (Math.random() - 0.5) * 28 * scale,
-        y: y + (Math.random() - 0.5) * 32 * scale,
+    // 4. Crisp pressure shockwave rings
+    shockwaves.push({ x, y, r0: 14 * scale, r1: 126 * scale, age: 0, life: 0.28, color: '#fff3c8', lw: 8 * scale });
+    shockwaves.push({ x, y, r0: 10 * scale, r1: 164 * scale, age: 0.02, life: 0.42, color: 'rgba(255, 138, 42, 0.85)', lw: 4 * scale });
+
+    // 5. Fast incandescent orange-white spark streaks (replaces colorful confetti shards/dots!)
+    const sparkCount = Math.round(14 * scale + 6);
+    for (let i = 0; i < sparkCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (260 + Math.random() * 440) * Math.sqrt(scale);
+      const col = i % 3 === 0 ? '#fff6cf' : (i % 3 === 1 ? '#ffbe3d' : '#ff6a14');
+      particles.push({
+        x: x + Math.cos(a) * 10 * scale,
+        y: y + Math.sin(a) * 10 * scale,
         vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 110 * Math.sqrt(scale),
-        w: (10 + Math.random() * 14) * Math.min(1.3, Math.max(0.7, scale)),
-        h: (7 + Math.random() * 10) * Math.min(1.3, Math.max(0.7, scale)),
+        vy: Math.sin(a) * sp - 45 * Math.sqrt(scale),
+        size: 2.2 + Math.random() * 1.6,
+        len: (12 + Math.random() * 18) * Math.min(1.4, Math.max(0.8, scale)),
+        color: col,
+        life: 0.22 + Math.random() * 0.24,
+        age: 0,
+        grav: 360,
+        drag: 3.4,
+        streak: true
+      });
+    }
+
+    // 6. Subtle charred soot cinders (dark charcoal only, never bright colored squares)
+    const cinderCount = Math.round(3 * scale + 2);
+    for (let i = 0; i < cinderCount; i++) {
+      const a = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
+      const sp = (140 + Math.random() * 220) * Math.sqrt(scale);
+      debris.push({
+        x: x + (Math.random() - 0.5) * 18 * scale,
+        y: y + (Math.random() - 0.5) * 18 * scale,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 80 * Math.sqrt(scale),
+        w: 4.5 + Math.random() * 4,
+        h: 3.5 + Math.random() * 3,
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 16,
-        color: shardColors[i % shardColors.length],
-        hot: Math.random() < 0.55,
+        vrot: (Math.random() - 0.5) * 10,
+        color: i % 2 === 0 ? '#2b2522' : '#423934',
+        hot: true,
         bounces: 0,
-        life: 1.15 + Math.random() * 0.85,
+        life: 0.55 + Math.random() * 0.35,
         age: 0
       });
     }
-    // Hot flying sparks
-    addBurst(x, y, ['#fff6d6', '#f2a447', '#d9532f', '#ffffff'], Math.round(20 * scale), 380 * Math.sqrt(scale));
   }
 
   function startGame() {

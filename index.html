@@ -5188,88 +5188,135 @@ const Renderer = (() => {
   }
 
   function drawExplosions(ctx, blasts, shockwaves, debris) {
-    // Tumbling angular armor debris shards
-    for (const d of debris) {
-      const a = Math.max(0, 1 - d.age / d.life);
+    // 1. Thick rolling dark bomb smoke plumes (behind bright fire core)
+    for (const bl of blasts) {
+      if (!bl.smoke) continue;
+      const p = bl.age / bl.life;
+      if (p < 0 || p >= 1) continue;
+      const easeOut = 1 - Math.pow(1 - p, 2.1);
+      const r = bl.r0 + (bl.r1 - bl.r0) * easeOut;
+      const fade = p < 0.2 ? (p / 0.2) : Math.max(0, 1 - Math.pow((p - 0.2) / 0.8, 1.55));
       ctx.save();
-      ctx.globalAlpha = Math.min(1, a * 1.4);
-      ctx.translate(d.x, d.y);
-      ctx.rotate(d.rot);
-      ctx.fillStyle = d.color;
-      ctx.strokeStyle = '#14100d';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-d.w * 0.55, -d.h * 0.4);
-      ctx.lineTo(d.w * 0.5, -d.h * 0.2);
-      ctx.lineTo(d.w * 0.35, d.h * 0.5);
-      ctx.lineTo(-d.w * 0.4, d.h * 0.35);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // Glowing sheared edge
-      if (d.hot && a > 0.35) {
-        ctx.strokeStyle = `rgba(255, 198, 92, ${a * 0.85})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(-d.w * 0.55, -d.h * 0.4);
-        ctx.lineTo(d.w * 0.5, -d.h * 0.2);
-        ctx.stroke();
+      ctx.translate(bl.x, bl.y);
+      const sg = ctx.createRadialGradient(-r * 0.14, -r * 0.14, r * 0.08, 0, 0, r);
+      if (p < 0.35) {
+        // Warm under-lit ember soot right after detonation
+        sg.addColorStop(0, `rgba(92, 54, 34, ${0.88 * fade})`);
+        sg.addColorStop(0.55, `rgba(46, 36, 31, ${0.82 * fade})`);
+        sg.addColorStop(0.85, `rgba(26, 22, 20, ${0.52 * fade})`);
+        sg.addColorStop(1, 'rgba(18, 15, 14, 0)');
+      } else {
+        // Dense matte dark bomb smoke
+        sg.addColorStop(0, `rgba(68, 62, 58, ${0.86 * fade})`);
+        sg.addColorStop(0.55, `rgba(38, 34, 32, ${0.78 * fade})`);
+        sg.addColorStop(0.85, `rgba(22, 20, 19, ${0.42 * fade})`);
+        sg.addColorStop(1, 'rgba(16, 14, 14, 0)');
       }
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
-    // Layered billowing fireball blasts & dark soot plumes
+    // 2. Classic billowing bomb fireball puffs (solid punchy yellow -> orange -> dark red -> soot)
     for (const bl of blasts) {
+      if (bl.smoke || bl.flash) continue;
       const p = bl.age / bl.life;
       if (p < 0 || p >= 1) continue;
-      const easeOut = 1 - Math.pow(1 - p, 2.4);
+      const easeOut = 1 - Math.pow(1 - p, 2.7);
       const r = bl.r0 + (bl.r1 - bl.r0) * easeOut;
-      const alpha = Math.max(0, 1 - p * p);
+      const fade = p < 0.6 ? 1 : Math.max(0, 1 - Math.pow((p - 0.6) / 0.4, 1.4));
 
       ctx.save();
       ctx.translate(bl.x, bl.y);
-      if (bl.smoke) {
-        const sg = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r);
-        sg.addColorStop(0, `rgba(28, 24, 22, ${0.78 * (1 - p)})`);
-        sg.addColorStop(0.6, `rgba(48, 38, 32, ${0.46 * (1 - p)})`);
-        sg.addColorStop(1, 'rgba(20, 16, 14, 0)');
-        ctx.fillStyle = sg;
-        ctx.beginPath();
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
-        ctx.fill();
+      const fg = ctx.createRadialGradient(-r * 0.1, -r * 0.1, r * 0.06, 0, 0, r);
+      if (p < 0.24) {
+        fg.addColorStop(0, `rgba(255, 253, 232, ${fade})`);
+        fg.addColorStop(0.45, `rgba(255, 212, 72, ${fade})`);
+        fg.addColorStop(0.78, `rgba(255, 114, 24, ${0.95 * fade})`);
+        fg.addColorStop(0.95, `rgba(166, 36, 14, ${0.65 * fade})`);
+        fg.addColorStop(1, 'rgba(80, 16, 8, 0)');
+      } else if (p < 0.56) {
+        fg.addColorStop(0, `rgba(255, 206, 78, ${0.96 * fade})`);
+        fg.addColorStop(0.42, `rgba(246, 108, 22, ${0.94 * fade})`);
+        fg.addColorStop(0.74, `rgba(162, 38, 16, ${0.84 * fade})`);
+        fg.addColorStop(0.93, `rgba(54, 24, 18, ${0.46 * fade})`);
+        fg.addColorStop(1, 'rgba(24, 14, 12, 0)');
       } else {
-        ctx.globalCompositeOperation = 'lighter';
-        const fg = ctx.createRadialGradient(0, 0, r * 0.05, 0, 0, r);
-        if (p < 0.28) {
-          fg.addColorStop(0, `rgba(255, 252, 232, ${alpha})`);
-          fg.addColorStop(0.4, `rgba(255, 206, 86, ${alpha * 0.92})`);
-          fg.addColorStop(0.76, `rgba(232, 88, 32, ${alpha * 0.72})`);
-          fg.addColorStop(1, 'rgba(120, 20, 10, 0)');
-        } else {
-          fg.addColorStop(0, `rgba(255, 198, 92, ${alpha * 0.86})`);
-          fg.addColorStop(0.42, `rgba(235, 92, 32, ${alpha * 0.78})`);
-          fg.addColorStop(0.8, `rgba(122, 28, 18, ${alpha * 0.45})`);
-          fg.addColorStop(1, 'rgba(24, 10, 8, 0)');
-        }
-        ctx.fillStyle = fg;
+        // Cooling fireball collapsing into dark crimson-black smoke
+        fg.addColorStop(0, `rgba(232, 98, 28, ${0.86 * fade})`);
+        fg.addColorStop(0.45, `rgba(128, 34, 18, ${0.82 * fade})`);
+        fg.addColorStop(0.8, `rgba(42, 28, 24, ${0.64 * fade})`);
+        fg.addColorStop(1, 'rgba(20, 16, 14, 0)');
+      }
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3. Instant blinding white-gold detonation flash sphere
+    for (const bl of blasts) {
+      if (!bl.flash) continue;
+      const p = bl.age / bl.life;
+      if (p < 0 || p >= 1) continue;
+      const easeOut = 1 - Math.pow(1 - p, 3);
+      const r = bl.r0 + (bl.r1 - bl.r0) * easeOut;
+      const alpha = Math.max(0, 1 - Math.pow(p, 1.35));
+      ctx.save();
+      ctx.translate(bl.x, bl.y);
+      ctx.globalCompositeOperation = 'lighter';
+      const hg = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r);
+      hg.addColorStop(0, `rgba(255, 255, 245, ${alpha})`);
+      hg.addColorStop(0.5, `rgba(255, 224, 128, ${alpha * 0.85})`);
+      hg.addColorStop(0.82, `rgba(255, 118, 28, ${alpha * 0.35})`);
+      hg.addColorStop(1, 'rgba(255, 80, 0, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (p < 0.55) {
+        const spA = (1 - p / 0.55) * 0.85;
+        ctx.globalAlpha = spA;
+        ctx.fillStyle = '#fff9df';
+        drawStar(ctx, 0, 0, 4, r * 1.18, r * 0.22);
+      }
+      ctx.restore();
+    }
+
+    // 4. Subtle dark charred soot embers (no bright colored confetti chunks!)
+    for (const d of debris) {
+      const a = Math.max(0, 1 - d.age / d.life);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, a * 1.2);
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.rot);
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, d.w * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      if (d.hot && a > 0.35) {
+        ctx.fillStyle = `rgba(255, 148, 42, ${a * 0.78})`;
         ctx.beginPath();
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.arc(d.w * 0.1, -d.h * 0.1, d.w * 0.24, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // Expanding supersonic shockwave rings
+    // 5. Crisp expanding blast shockwave rings
     for (const sw of shockwaves) {
       const p = sw.age / sw.life;
       if (p < 0 || p >= 1) continue;
-      const easeOut = 1 - Math.pow(1 - p, 2.2);
+      const easeOut = 1 - Math.pow(1 - p, 2.5);
       const r = sw.r0 + (sw.r1 - sw.r0) * easeOut;
-      const alpha = Math.max(0, 1 - p);
+      const alpha = Math.max(0, 1 - Math.pow(p, 1.25));
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.strokeStyle = sw.color;
-      ctx.lineWidth = Math.max(1.2, sw.lw * (1 - p * 0.78));
+      ctx.lineWidth = Math.max(1.2, sw.lw * (1 - p * 0.8));
       ctx.beginPath();
       ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -5709,65 +5756,90 @@ const Game = (() => {
     }
   }
 
-  function spawnMechExplosion(x, y, scale = 1, shardColors = ['#e2e8f0', '#94a3b8', '#b91c1c', '#d97706']) {
-    // Primary core fireball + offset secondary fireballs
-    blasts.push({ x, y, r0: 8 * scale, r1: 88 * scale, age: 0, life: 0.48, smoke: false });
-    const subCount = Math.round(4 * scale + 2);
+  function spawnMechExplosion(x, y, scale = 1, _shardColors = null) {
+    // 1. Instant blinding detonation flash core
+    blasts.push({ x, y, r0: 14 * scale, r1: 112 * scale, age: 0, life: 0.16, smoke: false, flash: true });
+
+    // 2. Classic billowing cauliflower bomb fireball (tight overlapping fiery lobes)
+    blasts.push({ x, y, r0: 12 * scale, r1: 82 * scale, age: 0, life: 0.46, smoke: false });
+    const subCount = Math.round(5 * scale + 3);
     for (let i = 0; i < subCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const dist = (12 + Math.random() * 34) * scale;
+      const a = (i / subCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.55;
+      const dist = (14 + Math.random() * 30) * scale;
       blasts.push({
         x: x + Math.cos(a) * dist,
-        y: y + Math.sin(a) * dist,
-        r0: 6 * scale,
-        r1: (44 + Math.random() * 28) * scale,
-        age: -0.04 * i,
+        y: y + Math.sin(a) * dist - 4 * scale,
+        r0: 10 * scale,
+        r1: (44 + Math.random() * 26) * scale,
+        age: -0.025 * (i % 4),
         life: 0.42 + Math.random() * 0.24,
         smoke: false
       });
     }
-    // Thick rolling dark soot clouds drifting upward
-    const smokeCount = Math.round(5 * scale + 3);
+
+    // 3. Heavy rising charcoal/soot bomb smoke plume
+    const smokeCount = Math.round(7 * scale + 4);
     for (let i = 0; i < smokeCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const dist = Math.random() * 40 * scale;
+      const dist = (8 + Math.random() * 38) * scale;
       blasts.push({
         x: x + Math.cos(a) * dist,
-        y: y + Math.sin(a) * dist - 8 * scale,
-        r0: 14 * scale,
-        r1: (54 + Math.random() * 36) * scale,
-        age: -0.06 - Math.random() * 0.14,
-        life: 0.95 + Math.random() * 0.55,
+        y: y + Math.sin(a) * dist - (6 + Math.random() * 14) * scale,
+        r0: 16 * scale,
+        r1: (54 + Math.random() * 38) * scale,
+        age: -0.07 - Math.random() * 0.14,
+        life: 0.9 + Math.random() * 0.65,
         smoke: true
       });
     }
-    // Expanding shockwave rings
-    shockwaves.push({ x, y, r0: 12 * scale, r1: 128 * scale, age: 0, life: 0.36, color: '#fff3c4', lw: 10 * scale });
-    shockwaves.push({ x, y, r0: 6 * scale, r1: 168 * scale, age: 0.02, life: 0.52, color: '#e88a3a', lw: 5 * scale });
 
-    // Tumbling angular armor debris shards with bounce physics
-    const shardCount = Math.round(12 * scale + 4);
-    for (let i = 0; i < shardCount; i++) {
-      const a = -Math.PI * 0.9 + Math.random() * Math.PI * 0.8 + (Math.random() < 0.3 ? Math.PI : 0);
-      const sp = (190 + Math.random() * 360) * Math.sqrt(scale);
-      debris.push({
-        x: x + (Math.random() - 0.5) * 28 * scale,
-        y: y + (Math.random() - 0.5) * 32 * scale,
+    // 4. Crisp pressure shockwave rings
+    shockwaves.push({ x, y, r0: 14 * scale, r1: 126 * scale, age: 0, life: 0.28, color: '#fff3c8', lw: 8 * scale });
+    shockwaves.push({ x, y, r0: 10 * scale, r1: 164 * scale, age: 0.02, life: 0.42, color: 'rgba(255, 138, 42, 0.85)', lw: 4 * scale });
+
+    // 5. Fast incandescent orange-white spark streaks (replaces colorful confetti shards/dots!)
+    const sparkCount = Math.round(14 * scale + 6);
+    for (let i = 0; i < sparkCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (260 + Math.random() * 440) * Math.sqrt(scale);
+      const col = i % 3 === 0 ? '#fff6cf' : (i % 3 === 1 ? '#ffbe3d' : '#ff6a14');
+      particles.push({
+        x: x + Math.cos(a) * 10 * scale,
+        y: y + Math.sin(a) * 10 * scale,
         vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 110 * Math.sqrt(scale),
-        w: (10 + Math.random() * 14) * Math.min(1.3, Math.max(0.7, scale)),
-        h: (7 + Math.random() * 10) * Math.min(1.3, Math.max(0.7, scale)),
+        vy: Math.sin(a) * sp - 45 * Math.sqrt(scale),
+        size: 2.2 + Math.random() * 1.6,
+        len: (12 + Math.random() * 18) * Math.min(1.4, Math.max(0.8, scale)),
+        color: col,
+        life: 0.22 + Math.random() * 0.24,
+        age: 0,
+        grav: 360,
+        drag: 3.4,
+        streak: true
+      });
+    }
+
+    // 6. Subtle charred soot cinders (dark charcoal only, never bright colored squares)
+    const cinderCount = Math.round(3 * scale + 2);
+    for (let i = 0; i < cinderCount; i++) {
+      const a = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
+      const sp = (140 + Math.random() * 220) * Math.sqrt(scale);
+      debris.push({
+        x: x + (Math.random() - 0.5) * 18 * scale,
+        y: y + (Math.random() - 0.5) * 18 * scale,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 80 * Math.sqrt(scale),
+        w: 4.5 + Math.random() * 4,
+        h: 3.5 + Math.random() * 3,
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 16,
-        color: shardColors[i % shardColors.length],
-        hot: Math.random() < 0.55,
+        vrot: (Math.random() - 0.5) * 10,
+        color: i % 2 === 0 ? '#2b2522' : '#423934',
+        hot: true,
         bounces: 0,
-        life: 1.15 + Math.random() * 0.85,
+        life: 0.55 + Math.random() * 0.35,
         age: 0
       });
     }
-    // Hot flying sparks
-    addBurst(x, y, ['#fff6d6', '#f2a447', '#d9532f', '#ffffff'], Math.round(20 * scale), 380 * Math.sqrt(scale));
   }
 
   function startGame() {

@@ -3426,88 +3426,135 @@ const Renderer = (() => {
   }
 
   function drawExplosions(ctx, blasts, shockwaves, debris) {
-    // Tumbling angular armor debris shards
-    for (const d of debris) {
-      const a = Math.max(0, 1 - d.age / d.life);
+    // 1. Thick rolling dark bomb smoke plumes (behind bright fire core)
+    for (const bl of blasts) {
+      if (!bl.smoke) continue;
+      const p = bl.age / bl.life;
+      if (p < 0 || p >= 1) continue;
+      const easeOut = 1 - Math.pow(1 - p, 2.1);
+      const r = bl.r0 + (bl.r1 - bl.r0) * easeOut;
+      const fade = p < 0.2 ? (p / 0.2) : Math.max(0, 1 - Math.pow((p - 0.2) / 0.8, 1.55));
       ctx.save();
-      ctx.globalAlpha = Math.min(1, a * 1.4);
-      ctx.translate(d.x, d.y);
-      ctx.rotate(d.rot);
-      ctx.fillStyle = d.color;
-      ctx.strokeStyle = '#14100d';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-d.w * 0.55, -d.h * 0.4);
-      ctx.lineTo(d.w * 0.5, -d.h * 0.2);
-      ctx.lineTo(d.w * 0.35, d.h * 0.5);
-      ctx.lineTo(-d.w * 0.4, d.h * 0.35);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // Glowing sheared edge
-      if (d.hot && a > 0.35) {
-        ctx.strokeStyle = `rgba(255, 198, 92, ${a * 0.85})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(-d.w * 0.55, -d.h * 0.4);
-        ctx.lineTo(d.w * 0.5, -d.h * 0.2);
-        ctx.stroke();
+      ctx.translate(bl.x, bl.y);
+      const sg = ctx.createRadialGradient(-r * 0.14, -r * 0.14, r * 0.08, 0, 0, r);
+      if (p < 0.35) {
+        // Warm under-lit ember soot right after detonation
+        sg.addColorStop(0, `rgba(92, 54, 34, ${0.88 * fade})`);
+        sg.addColorStop(0.55, `rgba(46, 36, 31, ${0.82 * fade})`);
+        sg.addColorStop(0.85, `rgba(26, 22, 20, ${0.52 * fade})`);
+        sg.addColorStop(1, 'rgba(18, 15, 14, 0)');
+      } else {
+        // Dense matte dark bomb smoke
+        sg.addColorStop(0, `rgba(68, 62, 58, ${0.86 * fade})`);
+        sg.addColorStop(0.55, `rgba(38, 34, 32, ${0.78 * fade})`);
+        sg.addColorStop(0.85, `rgba(22, 20, 19, ${0.42 * fade})`);
+        sg.addColorStop(1, 'rgba(16, 14, 14, 0)');
       }
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
-    // Layered billowing fireball blasts & dark soot plumes
+    // 2. Classic billowing bomb fireball puffs (solid punchy yellow -> orange -> dark red -> soot)
     for (const bl of blasts) {
+      if (bl.smoke || bl.flash) continue;
       const p = bl.age / bl.life;
       if (p < 0 || p >= 1) continue;
-      const easeOut = 1 - Math.pow(1 - p, 2.4);
+      const easeOut = 1 - Math.pow(1 - p, 2.7);
       const r = bl.r0 + (bl.r1 - bl.r0) * easeOut;
-      const alpha = Math.max(0, 1 - p * p);
+      const fade = p < 0.6 ? 1 : Math.max(0, 1 - Math.pow((p - 0.6) / 0.4, 1.4));
 
       ctx.save();
       ctx.translate(bl.x, bl.y);
-      if (bl.smoke) {
-        const sg = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r);
-        sg.addColorStop(0, `rgba(28, 24, 22, ${0.78 * (1 - p)})`);
-        sg.addColorStop(0.6, `rgba(48, 38, 32, ${0.46 * (1 - p)})`);
-        sg.addColorStop(1, 'rgba(20, 16, 14, 0)');
-        ctx.fillStyle = sg;
-        ctx.beginPath();
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
-        ctx.fill();
+      const fg = ctx.createRadialGradient(-r * 0.1, -r * 0.1, r * 0.06, 0, 0, r);
+      if (p < 0.24) {
+        fg.addColorStop(0, `rgba(255, 253, 232, ${fade})`);
+        fg.addColorStop(0.45, `rgba(255, 212, 72, ${fade})`);
+        fg.addColorStop(0.78, `rgba(255, 114, 24, ${0.95 * fade})`);
+        fg.addColorStop(0.95, `rgba(166, 36, 14, ${0.65 * fade})`);
+        fg.addColorStop(1, 'rgba(80, 16, 8, 0)');
+      } else if (p < 0.56) {
+        fg.addColorStop(0, `rgba(255, 206, 78, ${0.96 * fade})`);
+        fg.addColorStop(0.42, `rgba(246, 108, 22, ${0.94 * fade})`);
+        fg.addColorStop(0.74, `rgba(162, 38, 16, ${0.84 * fade})`);
+        fg.addColorStop(0.93, `rgba(54, 24, 18, ${0.46 * fade})`);
+        fg.addColorStop(1, 'rgba(24, 14, 12, 0)');
       } else {
-        ctx.globalCompositeOperation = 'lighter';
-        const fg = ctx.createRadialGradient(0, 0, r * 0.05, 0, 0, r);
-        if (p < 0.28) {
-          fg.addColorStop(0, `rgba(255, 252, 232, ${alpha})`);
-          fg.addColorStop(0.4, `rgba(255, 206, 86, ${alpha * 0.92})`);
-          fg.addColorStop(0.76, `rgba(232, 88, 32, ${alpha * 0.72})`);
-          fg.addColorStop(1, 'rgba(120, 20, 10, 0)');
-        } else {
-          fg.addColorStop(0, `rgba(255, 198, 92, ${alpha * 0.86})`);
-          fg.addColorStop(0.42, `rgba(235, 92, 32, ${alpha * 0.78})`);
-          fg.addColorStop(0.8, `rgba(122, 28, 18, ${alpha * 0.45})`);
-          fg.addColorStop(1, 'rgba(24, 10, 8, 0)');
-        }
-        ctx.fillStyle = fg;
+        // Cooling fireball collapsing into dark crimson-black smoke
+        fg.addColorStop(0, `rgba(232, 98, 28, ${0.86 * fade})`);
+        fg.addColorStop(0.45, `rgba(128, 34, 18, ${0.82 * fade})`);
+        fg.addColorStop(0.8, `rgba(42, 28, 24, ${0.64 * fade})`);
+        fg.addColorStop(1, 'rgba(20, 16, 14, 0)');
+      }
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3. Instant blinding white-gold detonation flash sphere
+    for (const bl of blasts) {
+      if (!bl.flash) continue;
+      const p = bl.age / bl.life;
+      if (p < 0 || p >= 1) continue;
+      const easeOut = 1 - Math.pow(1 - p, 3);
+      const r = bl.r0 + (bl.r1 - bl.r0) * easeOut;
+      const alpha = Math.max(0, 1 - Math.pow(p, 1.35));
+      ctx.save();
+      ctx.translate(bl.x, bl.y);
+      ctx.globalCompositeOperation = 'lighter';
+      const hg = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r);
+      hg.addColorStop(0, `rgba(255, 255, 245, ${alpha})`);
+      hg.addColorStop(0.5, `rgba(255, 224, 128, ${alpha * 0.85})`);
+      hg.addColorStop(0.82, `rgba(255, 118, 28, ${alpha * 0.35})`);
+      hg.addColorStop(1, 'rgba(255, 80, 0, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (p < 0.55) {
+        const spA = (1 - p / 0.55) * 0.85;
+        ctx.globalAlpha = spA;
+        ctx.fillStyle = '#fff9df';
+        drawStar(ctx, 0, 0, 4, r * 1.18, r * 0.22);
+      }
+      ctx.restore();
+    }
+
+    // 4. Subtle dark charred soot embers (no bright colored confetti chunks!)
+    for (const d of debris) {
+      const a = Math.max(0, 1 - d.age / d.life);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, a * 1.2);
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.rot);
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, d.w * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      if (d.hot && a > 0.35) {
+        ctx.fillStyle = `rgba(255, 148, 42, ${a * 0.78})`;
         ctx.beginPath();
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.arc(d.w * 0.1, -d.h * 0.1, d.w * 0.24, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // Expanding supersonic shockwave rings
+    // 5. Crisp expanding blast shockwave rings
     for (const sw of shockwaves) {
       const p = sw.age / sw.life;
       if (p < 0 || p >= 1) continue;
-      const easeOut = 1 - Math.pow(1 - p, 2.2);
+      const easeOut = 1 - Math.pow(1 - p, 2.5);
       const r = sw.r0 + (sw.r1 - sw.r0) * easeOut;
-      const alpha = Math.max(0, 1 - p);
+      const alpha = Math.max(0, 1 - Math.pow(p, 1.25));
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.strokeStyle = sw.color;
-      ctx.lineWidth = Math.max(1.2, sw.lw * (1 - p * 0.78));
+      ctx.lineWidth = Math.max(1.2, sw.lw * (1 - p * 0.8));
       ctx.beginPath();
       ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
       ctx.stroke();
