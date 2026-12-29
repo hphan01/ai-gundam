@@ -567,7 +567,7 @@ html, body {
   display: none;
 }
 
-/* ===== Multi-Touch Virtual Controls (Compact Ergonomic iPad/iPhone Layout) ===== */
+/* ===== Multi-Touch Virtual Controls (4-Way D-Pad + Toggle Action / Aim-to-Fire) ===== */
 #touch-controls {
   position: fixed;
   inset: 0;
@@ -578,9 +578,9 @@ html, body {
   justify-content: space-between;
   padding:
     env(safe-area-inset-top)
-    max(14px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom))
-    max(14px, env(safe-area-inset-left));
+    max(16px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
   touch-action: none;
 }
 
@@ -593,20 +593,17 @@ html, body {
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
-/* Snug Left Thumb Cluster: SLIDE tucked above inner-right, tight ◀ ▼ ▶ arc below */
 .touch-left {
-  position: relative;
-  width: 146px;
-  height: 112px;
-  justify-content: flex-end;
   align-items: flex-start;
+  justify-content: flex-end;
 }
 
 .touch-right {
   align-items: flex-end;
+  justify-content: flex-end;
 }
 
 .touch-btn {
@@ -614,7 +611,7 @@ html, body {
   appearance: none;
   -webkit-appearance: none;
   border: 1.5px solid rgba(232, 206, 138, 0.44);
-  background: radial-gradient(circle at 35% 28%, rgba(22, 40, 68, 0.56), rgba(8, 16, 30, 0.62));
+  background: radial-gradient(circle at 35% 28%, rgba(22, 40, 68, 0.56), rgba(8, 16, 30, 0.64));
   color: rgba(244, 248, 255, 0.9);
   font-family: "Segoe UI", system-ui, sans-serif;
   font-weight: 900;
@@ -622,10 +619,10 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  opacity: 0.84;
+  opacity: 0.82;
   touch-action: none;
   transition: transform 0.06s ease, opacity 0.08s ease, background 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease;
 }
@@ -634,15 +631,15 @@ html, body {
   opacity: 1;
   transform: scale(0.92);
   border-color: #ffd166;
-  background: radial-gradient(circle at 35% 28%, rgba(56, 189, 248, 0.62), rgba(14, 34, 62, 0.88));
+  background: radial-gradient(circle at 35% 28%, rgba(56, 189, 248, 0.64), rgba(14, 34, 62, 0.9));
   box-shadow: 0 0 16px rgba(255, 209, 102, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
-/* Compact Horizontal-Arc D-Pad */
+/* Classic Compact 4-Way Cross D-Pad (Left / Up / Down / Right) */
 .touch-dpad {
   position: relative;
   width: 146px;
-  height: 76px;
+  height: 146px;
   pointer-events: none;
 }
 
@@ -655,67 +652,64 @@ html, body {
   line-height: 1;
 }
 
+.dpad-up {
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  border-color: rgba(56, 232, 200, 0.6);
+  background: radial-gradient(circle at 35% 28%, rgba(16, 118, 112, 0.58), rgba(8, 36, 46, 0.68));
+}
+
+.dpad-up.pressed {
+  transform: translateX(-50%) scale(0.92);
+  border-color: #5eead4;
+  background: radial-gradient(circle at 35% 28%, rgba(45, 212, 191, 0.88), rgba(14, 116, 144, 0.92));
+  box-shadow: 0 0 18px rgba(94, 234, 212, 0.72);
+}
+
 .dpad-left {
   left: 0;
-  bottom: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.dpad-left.pressed {
+  transform: translateY(-50%) scale(0.92);
 }
 
 .dpad-right {
   right: 0;
-  bottom: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.dpad-right.pressed {
+  transform: translateY(-50%) scale(0.92);
 }
 
 .dpad-down {
   left: 50%;
   bottom: 0;
   transform: translateX(-50%);
-  width: 42px;
-  height: 36px;
-  border-radius: 10px;
-  font-size: 13px;
 }
 
 .dpad-down.pressed {
   transform: translateX(-50%) scale(0.92);
 }
 
-.dpad-hub {
-  display: none;
-}
-
-/* SLIDE nestled tightly above-right of D-Pad for easy left-thumb roll */
-.touch-pill {
-  position: absolute;
-  top: 0;
-  right: 0;
-  padding: 0 14px;
-  height: 30px;
-  border-radius: 999px;
-  font-size: 10px;
-  letter-spacing: 0.13em;
-  border-color: rgba(56, 232, 200, 0.52);
-  background: linear-gradient(180deg, rgba(16, 62, 72, 0.58), rgba(8, 28, 38, 0.68));
-  color: #b7fff0;
-}
-
-.touch-pill.pressed {
-  border-color: #5eead4;
-  background: linear-gradient(180deg, rgba(43, 224, 166, 0.78), rgba(14, 78, 68, 0.9));
-}
-
-/* Right Action Cluster: Compact handheld arc */
+/* Right Action Cluster: SLIDE + OVERRIDE pills above large SLASH & FIRE toggles */
 .touch-aux-row {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   pointer-events: none;
 }
 
 .touch-chip {
-  height: 29px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 14px;
   border-radius: 999px;
-  font-size: 9.5px;
-  letter-spacing: 0.11em;
+  font-size: 10px;
+  letter-spacing: 0.12em;
   white-space: nowrap;
 }
 
@@ -723,17 +717,28 @@ html, body {
   display: none;
 }
 
+.touch-slide {
+  border-color: rgba(56, 232, 200, 0.56);
+  background: linear-gradient(180deg, rgba(16, 74, 82, 0.62), rgba(8, 30, 42, 0.74));
+  color: #b7fff0;
+}
+
+.touch-slide.pressed {
+  border-color: #5eead4;
+  background: linear-gradient(180deg, rgba(43, 224, 166, 0.82), rgba(14, 78, 68, 0.92));
+}
+
 .touch-override {
-  border-color: rgba(245, 185, 66, 0.48);
-  background: linear-gradient(180deg, rgba(96, 52, 12, 0.54), rgba(44, 20, 8, 0.66));
+  border-color: rgba(245, 185, 66, 0.5);
+  background: linear-gradient(180deg, rgba(96, 52, 12, 0.56), rgba(44, 20, 8, 0.68));
   color: #ffe3a1;
-  opacity: 0.48;
+  opacity: 0.5;
 }
 
 .touch-override.ready {
-  opacity: 0.95;
+  opacity: 0.96;
   border-color: #ffd166;
-  background: linear-gradient(180deg, rgba(220, 120, 20, 0.76), rgba(145, 42, 24, 0.8));
+  background: linear-gradient(180deg, rgba(220, 120, 20, 0.78), rgba(145, 42, 24, 0.82));
   color: #fff6db;
   animation: overridePulse 1.4s ease-in-out infinite;
 }
@@ -751,87 +756,87 @@ html, body {
 }
 
 .touch-action-pad {
-  position: relative;
-  width: 170px;
-  height: 102px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
   pointer-events: none;
 }
 
-.touch-circle {
-  position: absolute;
+/* Large Toggle Buttons: holding anywhere on arena fires whichever mode is selected */
+.touch-toggle {
+  position: relative;
+  width: 78px;
+  height: 78px;
   border-radius: 50%;
   line-height: 1;
+  opacity: 0.62;
+  border-width: 2px;
 }
 
-.touch-circle span {
-  font-size: 18px;
+.touch-toggle span {
+  font-size: 25px;
 }
 
-.touch-circle small {
-  margin-top: 1px;
-  font-size: 8px;
-  letter-spacing: 0.09em;
-  opacity: 0.9;
+.touch-toggle small {
+  margin-top: 3px;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  font-weight: 900;
 }
 
-/* Primary Fire/Charge: outer-right thumb rest */
-.touch-fire {
-  width: 62px;
-  height: 62px;
-  right: 0;
+.toggle-dot {
+  position: absolute;
   top: 6px;
-  border-color: rgba(255, 209, 102, 0.72);
-  background: radial-gradient(circle at 35% 30%, rgba(217, 63, 76, 0.64), rgba(110, 22, 34, 0.72));
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  transition: background 0.12s ease, box-shadow 0.12s ease;
 }
 
-.touch-fire span {
-  font-size: 21px;
+.touch-toggle.selected {
+  opacity: 0.98;
+  transform: scale(1.04);
 }
 
-.touch-fire.pressed {
-  border-color: #ffe588;
-  background: radial-gradient(circle at 35% 30%, rgba(255, 196, 61, 0.9), rgba(220, 38, 38, 0.92));
-  box-shadow: 0 0 20px rgba(255, 196, 61, 0.78);
+.touch-toggle.selected .toggle-dot {
+  background: #fff6c2;
+  box-shadow: 0 0 10px #ffd166, 0 0 4px #ffffff;
 }
 
-/* Jump/Hover: lower-inner thumb roll (easy Fire + Jump combo!) */
-.touch-jump {
-  width: 56px;
-  height: 56px;
-  right: 64px;
-  bottom: 0;
-  border-color: rgba(56, 232, 200, 0.68);
-  background: radial-gradient(circle at 35% 30%, rgba(16, 138, 128, 0.64), rgba(10, 48, 58, 0.74));
+.touch-fire {
+  border-color: rgba(255, 188, 92, 0.56);
+  background: radial-gradient(circle at 35% 30%, rgba(180, 48, 60, 0.56), rgba(92, 18, 28, 0.66));
 }
 
-.touch-jump.pressed {
-  border-color: #5eead4;
-  background: radial-gradient(circle at 35% 30%, rgba(45, 212, 191, 0.92), rgba(14, 116, 144, 0.94));
-  box-shadow: 0 0 18px rgba(94, 234, 212, 0.74);
+.touch-fire.selected {
+  border-color: #ffe07d;
+  background: radial-gradient(circle at 35% 30%, rgba(235, 72, 58, 0.86), rgba(140, 24, 34, 0.9));
+  box-shadow: 0 0 22px rgba(255, 180, 60, 0.58), inset 0 0 14px rgba(255, 224, 125, 0.28);
 }
 
-/* Katana / Comet Special: upper-inner arc */
 .touch-special {
-  width: 46px;
-  height: 46px;
-  left: 0;
-  top: 2px;
-  border-color: rgba(147, 197, 253, 0.68);
-  background: radial-gradient(circle at 35% 30%, rgba(37, 99, 235, 0.62), rgba(18, 34, 78, 0.74));
+  border-color: rgba(125, 185, 255, 0.56);
+  background: radial-gradient(circle at 35% 30%, rgba(34, 86, 200, 0.56), rgba(16, 30, 68, 0.66));
 }
 
-.touch-special span {
-  font-size: 16px;
+.touch-special.selected {
+  border-color: #7dd3fc;
+  background: radial-gradient(circle at 35% 30%, rgba(37, 132, 235, 0.86), rgba(18, 46, 118, 0.9));
+  box-shadow: 0 0 22px rgba(96, 185, 255, 0.62), inset 0 0 14px rgba(186, 230, 253, 0.28);
 }
 
 .touch-special.astro {
-  border-color: rgba(255, 117, 143, 0.78);
-  background: radial-gradient(circle at 35% 30%, rgba(190, 24, 93, 0.68), rgba(66, 16, 48, 0.78));
+  border-color: rgba(255, 117, 143, 0.68);
+  background: radial-gradient(circle at 35% 30%, rgba(170, 24, 82, 0.6), rgba(60, 14, 42, 0.7));
 }
 
-.touch-special.pressed {
-  border-color: #ffffff;
-  background: radial-gradient(circle at 35% 30%, rgba(96, 165, 250, 0.92), rgba(30, 64, 175, 0.95));
+.touch-special.astro.selected {
+  border-color: #ff99b2;
+  background: radial-gradient(circle at 35% 30%, rgba(225, 29, 102, 0.88), rgba(92, 16, 56, 0.92));
+  box-shadow: 0 0 22px rgba(255, 92, 138, 0.62), inset 0 0 14px rgba(255, 194, 212, 0.28);
 }
 
 /* iPad Landscape ergonomic anchor — stays compact regardless of 10"–12.9" screen width */
@@ -839,24 +844,17 @@ html, body {
   #touch-controls {
     padding:
       env(safe-area-inset-top)
-      max(18px, env(safe-area-inset-right))
-      max(14px, env(safe-area-inset-bottom))
-      max(18px, env(safe-area-inset-left));
-  }
-  .touch-btn {
-    opacity: 0.78;
-  }
-  .touch-left {
-    width: 148px;
-    height: 112px;
+      max(20px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom))
+      max(20px, env(safe-area-inset-left));
   }
   .touch-dpad {
     width: 148px;
-    height: 76px;
+    height: 148px;
   }
-  .touch-action-pad {
-    width: 172px;
-    height: 102px;
+  .touch-toggle {
+    width: 82px;
+    height: 82px;
   }
 }
 
@@ -869,7 +867,7 @@ html, body {
   }
   .touch-left,
   .touch-right {
-    transform: scale(0.9);
+    transform: scale(0.86);
   }
   .touch-left {
     transform-origin: bottom left;
@@ -1060,14 +1058,11 @@ html, body {
     <div id="touch-controls" class="hidden" aria-label="Touch Controls">
       <div class="touch-left">
         <div id="touch-dpad" class="touch-dpad" aria-label="Directional Pad">
+          <button type="button" class="touch-btn dpad-btn dpad-up" data-dir="up" aria-label="Jump or Hold Hover">▲</button>
           <button type="button" class="touch-btn dpad-btn dpad-left" data-dir="left" aria-label="Move Left">◀</button>
           <button type="button" class="touch-btn dpad-btn dpad-right" data-dir="right" aria-label="Move Right">▶</button>
           <button type="button" class="touch-btn dpad-btn dpad-down" data-dir="down" aria-label="Crouch or Drop">▼</button>
-          <div class="dpad-hub"></div>
         </div>
-        <button type="button" id="touch-slide" class="touch-btn touch-pill touch-slide" aria-label="Thruster Slide">
-          <span>SLIDE</span>
-        </button>
       </div>
 
       <div class="touch-right">
@@ -1075,22 +1070,23 @@ html, body {
           <button type="button" id="touch-weapon" class="touch-btn touch-chip hidden" aria-label="Switch Special Weapon">
             <span id="touch-weapon-label">KATANA</span>
           </button>
+          <button type="button" id="touch-slide" class="touch-btn touch-chip touch-slide" aria-label="Thruster Slide">
+            <span>SLIDE</span>
+          </button>
           <button type="button" id="touch-override" class="touch-btn touch-chip touch-override" aria-label="Activate Override Mode">
             <span>OVERRIDE</span>
           </button>
         </div>
         <div class="touch-action-pad">
-          <button type="button" id="touch-special" class="touch-btn touch-circle touch-special" aria-label="Special Attack">
+          <button type="button" id="touch-special" class="touch-btn touch-toggle touch-special" aria-pressed="false" aria-label="Select Slash Attack">
             <span id="touch-special-icon">⚔</span>
             <small id="touch-special-label">SLASH</small>
+            <em class="toggle-dot"></em>
           </button>
-          <button type="button" id="touch-fire" class="touch-btn touch-circle touch-fire" aria-label="Shoot or Hold to Charge">
+          <button type="button" id="touch-fire" class="touch-btn touch-toggle touch-fire selected" aria-pressed="true" aria-label="Select Fire Attack">
             <span>◎</span>
             <small>FIRE</small>
-          </button>
-          <button type="button" id="touch-jump" class="touch-btn touch-circle touch-jump" aria-label="Jump or Hold to Hover">
-            <span>▲</span>
-            <small>JUMP</small>
+            <em class="toggle-dot"></em>
           </button>
         </div>
       </div>
@@ -5059,7 +5055,6 @@ const Game = (() => {
   const touchToggleBtn = document.getElementById('touch-toggle-btn');
   const touchDpadEl = document.getElementById('touch-dpad');
   const touchSlideBtn = document.getElementById('touch-slide');
-  const touchJumpBtn = document.getElementById('touch-jump');
   const touchFireBtn = document.getElementById('touch-fire');
   const touchSpecialBtn = document.getElementById('touch-special');
   const touchSpecialIcon = document.getElementById('touch-special-icon');
@@ -5135,10 +5130,36 @@ const Game = (() => {
     (navigator.maxTouchPoints > 0)
   );
   let touchEnabled = isTouchDevice;
-  const dpadState = { left: false, right: false, down: false };
-  const fireTouchIds = new Set();
-  const jumpTouchIds = new Set();
+  const dpadState = { left: false, right: false, up: false, down: false };
+  let touchActionMode = 'fire'; // 'fire' | 'special'
   let canvasAimTouchId = null;
+  let touchSpecialHold = false;
+
+  function setTouchActionMode(nextMode) {
+    if (nextMode !== 'fire' && nextMode !== 'special') return;
+    if (touchActionMode === nextMode) return;
+    touchActionMode = nextMode;
+
+    // Cleanly hand off if player switches toggle while already holding the aim area
+    if (canvasAimTouchId !== null && mode === 'playing') {
+      if (nextMode === 'special') {
+        if (mouse.left) {
+          mouse.left = false;
+          AudioSys.sfx.chargeStop();
+          if (player) { player.chargeTime = 0; player.chargeTier = 0; }
+        }
+        touchSpecialHold = true;
+        triggerSpecial();
+      } else {
+        touchSpecialHold = false;
+        if (!mouse.left) {
+          mouse.left = true;
+          onLeftDown();
+        }
+      }
+    }
+    syncTouchActionState();
+  }
 
   function touchControlsVisible() {
     return mode === 'playing' && touchEnabled;
@@ -5153,18 +5174,19 @@ const Game = (() => {
       touchToggleBtn.style.opacity = touchEnabled ? '1' : '0.45';
     }
     if (!show) clearTouchInputs();
+    else syncTouchActionState();
   }
 
   function clearTouchInputs() {
     dpadState.left = false;
     dpadState.right = false;
+    dpadState.up = false;
     dpadState.down = false;
     keys['ArrowLeft'] = false;
     keys['ArrowRight'] = false;
     keys['ArrowDown'] = false;
     keys['Space'] = false;
-    fireTouchIds.clear();
-    jumpTouchIds.clear();
+    touchSpecialHold = false;
     canvasAimTouchId = null;
     if (mouse.left) {
       mouse.left = false;
@@ -5172,7 +5194,7 @@ const Game = (() => {
     if (touchDpadEl) {
       touchDpadEl.querySelectorAll('.dpad-btn').forEach(b => b.classList.remove('pressed'));
     }
-    [touchSlideBtn, touchJumpBtn, touchFireBtn, touchSpecialBtn, touchOverrideBtn, touchWeaponBtn].forEach(b => {
+    [touchSlideBtn, touchFireBtn, touchSpecialBtn, touchOverrideBtn, touchWeaponBtn].forEach(b => {
       if (b) b.classList.remove('pressed');
     });
   }
@@ -5184,7 +5206,22 @@ const Game = (() => {
   }
 
   function syncTouchActionState() {
-    if (!touchControlsEl || !player || !touchControlsVisible()) return;
+    if (!touchControlsEl) return;
+    if (touchFireBtn) {
+      const active = touchActionMode === 'fire';
+      touchFireBtn.classList.toggle('selected', active);
+      touchFireBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+    if (touchSpecialBtn) {
+      const active = touchActionMode === 'special';
+      const isAstro = Boolean(player && player.weaponIdx === 1 && unlockedAstro);
+      touchSpecialBtn.classList.toggle('selected', active);
+      touchSpecialBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      touchSpecialBtn.classList.toggle('astro', isAstro);
+      if (touchSpecialIcon) touchSpecialIcon.textContent = isAstro ? '☄' : '⚔';
+      if (touchSpecialLabel) touchSpecialLabel.textContent = isAstro ? 'COMET' : 'SLASH';
+    }
+    if (!player || !touchControlsVisible()) return;
     if (touchOverrideBtn) {
       const ready = !player.overrideActive && player.overrideGauge >= 30;
       touchOverrideBtn.classList.toggle('ready', ready);
@@ -5195,12 +5232,6 @@ const Game = (() => {
       if (touchWeaponLabel) {
         touchWeaponLabel.textContent = player.weaponIdx === 1 ? 'COMET' : 'KATANA';
       }
-    }
-    if (touchSpecialBtn) {
-      const isAstro = player.weaponIdx === 1 && unlockedAstro;
-      touchSpecialBtn.classList.toggle('astro', isAstro);
-      if (touchSpecialIcon) touchSpecialIcon.textContent = isAstro ? '☄' : '⚔';
-      if (touchSpecialLabel) touchSpecialLabel.textContent = isAstro ? 'COMET' : 'SLASH';
     }
   }
 
@@ -5683,19 +5714,23 @@ const Game = (() => {
     document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
     document.addEventListener('touchstart', () => { AudioSys.ensure(); }, { passive: true });
 
-    // Multi-touch D-Pad (supports smooth thumb sliding across Left / Right / Down)
+    // Multi-touch 4-Way D-Pad (Left / Right / Up=Jump+Hover / Down=Crouch+Drop)
     if (touchDpadEl) {
+      const dpadUpBtn = touchDpadEl.querySelector('.dpad-up');
       const dpadLeftBtn = touchDpadEl.querySelector('.dpad-left');
       const dpadRightBtn = touchDpadEl.querySelector('.dpad-right');
       const dpadDownBtn = touchDpadEl.querySelector('.dpad-down');
 
       const applyDpadTouches = (touchList) => {
-        let l = false, r = false, d = false;
+        let l = false, r = false, u = false, d = false;
         const pad = 12;
+        const uRect = dpadUpBtn.getBoundingClientRect();
         const lRect = dpadLeftBtn.getBoundingClientRect();
         const rRect = dpadRightBtn.getBoundingClientRect();
         const dRect = dpadDownBtn.getBoundingClientRect();
         const dpadRect = touchDpadEl.getBoundingClientRect();
+        const cx = dpadRect.left + dpadRect.width * 0.5;
+        const cy = dpadRect.top + dpadRect.height * 0.5;
 
         for (let i = 0; i < touchList.length; i++) {
           const t = touchList[i];
@@ -5703,25 +5738,36 @@ const Game = (() => {
           if (x < dpadRect.left - 34 || x > dpadRect.right + 34 || y < dpadRect.top - 34 || y > dpadRect.bottom + 34) {
             continue;
           }
+          const inUp = x >= uRect.left - pad && x <= uRect.right + pad && y >= uRect.top - pad && y <= uRect.bottom + pad;
           const inLeft = x >= lRect.left - pad && x <= lRect.right + pad && y >= lRect.top - pad && y <= lRect.bottom + pad;
           const inRight = x >= rRect.left - pad && x <= rRect.right + pad && y >= rRect.top - pad && y <= rRect.bottom + pad;
           const inDown = x >= dRect.left - pad && x <= dRect.right + pad && y >= dRect.top - pad && y <= dRect.bottom + pad;
+          if (inUp) u = true;
           if (inLeft) l = true;
           if (inRight) r = true;
           if (inDown) d = true;
-          // Allow sliding across center gap cleanly
-          if (!inLeft && !inRight && !inDown && y <= dRect.top + 8) {
-            if (x < dpadRect.left + dpadRect.width * 0.5) l = true;
-            else r = true;
+          // Allow sliding seamlessly through diagonal zones (e.g., Up+Right jump)
+          if (!inUp && !inLeft && !inRight && !inDown) {
+            if (y < cy - 10) u = true;
+            else if (y > cy + 16) d = true;
+            if (x < cx - 10) l = true;
+            else if (x > cx + 10) r = true;
           }
         }
 
+        // Trigger jump buffer on fresh press of UP!
+        if (u && !dpadState.up) {
+          jumpBuffer = 0.13;
+        }
+        dpadState.up = u;
         dpadState.left = l;
         dpadState.right = r;
         dpadState.down = d;
+        keys['Space'] = u; // Holding UP in mid-air activates thruster hover-boost!
         keys['ArrowLeft'] = l;
         keys['ArrowRight'] = r;
         keys['ArrowDown'] = d;
+        dpadUpBtn.classList.toggle('pressed', u);
         dpadLeftBtn.classList.toggle('pressed', l);
         dpadRightBtn.classList.toggle('pressed', r);
         dpadDownBtn.classList.toggle('pressed', d);
@@ -5742,7 +5788,7 @@ const Game = (() => {
       touchDpadEl.addEventListener('touchcancel', onDpadTouch, { passive: false });
     }
 
-    // Slide button
+    // Right-hand SLIDE button
     if (touchSlideBtn) {
       touchSlideBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
@@ -5756,81 +5802,35 @@ const Game = (() => {
       touchSlideBtn.addEventListener('touchcancel', endSlide, { passive: false });
     }
 
-    // Jump / Hold-to-Hover button
-    if (touchJumpBtn) {
-      touchJumpBtn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        if (mode !== 'playing') return;
-        AudioSys.ensure();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          jumpTouchIds.add(e.changedTouches[i].identifier);
-        }
-        touchJumpBtn.classList.add('pressed');
-        keys['Space'] = true;
-        jumpBuffer = 0.13;
-      }, { passive: false });
-      const endJump = (e) => {
-        e.preventDefault();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          jumpTouchIds.delete(e.changedTouches[i].identifier);
-        }
-        if (jumpTouchIds.size === 0) {
-          touchJumpBtn.classList.remove('pressed');
-          keys['Space'] = false;
-        }
-      };
-      touchJumpBtn.addEventListener('touchend', endJump, { passive: false });
-      touchJumpBtn.addEventListener('touchcancel', endJump, { passive: false });
-    }
-
-    // Fire / Hold-to-Charge button
+    // Right-hand FIRE toggle button (arms Fire/Charge when holding the aim area)
     if (touchFireBtn) {
       touchFireBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
         if (mode !== 'playing') return;
         AudioSys.ensure();
-        const wasEmpty = fireTouchIds.size === 0;
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          fireTouchIds.add(e.changedTouches[i].identifier);
-        }
         touchFireBtn.classList.add('pressed');
-        if (wasEmpty && !mouse.left) {
-          mouse.left = true;
-          onLeftDown();
-        }
+        setTouchActionMode('fire');
       }, { passive: false });
-      const endFire = (e) => {
-        e.preventDefault();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          fireTouchIds.delete(e.changedTouches[i].identifier);
-        }
-        if (fireTouchIds.size === 0) {
-          touchFireBtn.classList.remove('pressed');
-          if (mouse.left) {
-            mouse.left = false;
-            if (mode === 'playing') onLeftUp();
-          }
-        }
-      };
+      const endFire = (e) => { e.preventDefault(); touchFireBtn.classList.remove('pressed'); };
       touchFireBtn.addEventListener('touchend', endFire, { passive: false });
       touchFireBtn.addEventListener('touchcancel', endFire, { passive: false });
     }
 
-    // Special (Katana Wave / Zaku Comet)
+    // Right-hand SLASH / COMET toggle button (arms Special when holding the aim area)
     if (touchSpecialBtn) {
       touchSpecialBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
         if (mode !== 'playing') return;
         AudioSys.ensure();
         touchSpecialBtn.classList.add('pressed');
-        triggerSpecial();
+        setTouchActionMode('special');
       }, { passive: false });
       const endSpec = (e) => { e.preventDefault(); touchSpecialBtn.classList.remove('pressed'); };
       touchSpecialBtn.addEventListener('touchend', endSpec, { passive: false });
       touchSpecialBtn.addEventListener('touchcancel', endSpec, { passive: false });
     }
 
-    // Override mode button
+    // Right-hand OVERRIDE button
     if (touchOverrideBtn) {
       touchOverrideBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
@@ -5844,7 +5844,7 @@ const Game = (() => {
       touchOverrideBtn.addEventListener('touchcancel', endOv, { passive: false });
     }
 
-    // Special weapon toggle button
+    // Special weapon switch pill (Katana Wave ↔ Zaku Comet once unlocked)
     if (touchWeaponBtn) {
       touchWeaponBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
@@ -5852,20 +5852,41 @@ const Game = (() => {
         AudioSys.ensure();
         touchWeaponBtn.classList.add('pressed');
         switchWeapon(player.weaponIdx === 0 ? 1 : 0);
+        setTouchActionMode('special');
       }, { passive: false });
       const endWpn = (e) => { e.preventDefault(); touchWeaponBtn.classList.remove('pressed'); };
       touchWeaponBtn.addEventListener('touchend', endWpn, { passive: false });
       touchWeaponBtn.addEventListener('touchcancel', endWpn, { passive: false });
     }
 
-    // Direct canvas touch-aiming (drag anywhere on the arena to aim gun/katana in 360°)
+    // Holding / dragging on the aim area (arena canvas) fires the toggled action!
     const updateCanvasTouchAim = (t) => {
       const rect = canvas.getBoundingClientRect();
-      mouse.x = ((t.clientX - rect.left) / rect.width) * GAME_W;
-      mouse.y = ((t.clientY - rect.top) / rect.height) * GAME_H;
+      let tx = ((t.clientX - rect.left) / rect.width) * GAME_W;
+      let ty = ((t.clientY - rect.top) / rect.height) * GAME_H;
+
+      // Gentle magnetic snap assist to nearby enemies/boss so touch aiming feels effortless!
+      const snapRadius = 115;
+      let bestSnap = snapRadius;
+      const worldX = tx + camX;
+      if (boss && boss.state !== 'dying' && boss.state !== 'transforming') {
+        const bx = boss.x, by = boss.y - boss.h * 0.52;
+        const d = Math.hypot(bx - worldX, by - ty);
+        if (d < bestSnap) { bestSnap = d; tx = bx - camX; ty = by; }
+      }
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const ex = e.x, ey = e.y - e.h * 0.5;
+        const d = Math.hypot(ex - worldX, ey - ty);
+        if (d < bestSnap) { bestSnap = d; tx = ex - camX; ty = ey; }
+      }
+
+      mouse.x = tx;
+      mouse.y = ty;
       mouse.moved = true;
       faceMouseSide();
     };
+
     canvas.addEventListener('touchstart', (e) => {
       if (mode !== 'playing') return;
       e.preventDefault();
@@ -5874,8 +5895,16 @@ const Game = (() => {
         const t = e.changedTouches[0];
         canvasAimTouchId = t.identifier;
         updateCanvasTouchAim(t);
+        if (touchActionMode === 'special') {
+          touchSpecialHold = true;
+          triggerSpecial();
+        } else if (!mouse.left) {
+          mouse.left = true;
+          onLeftDown();
+        }
       }
     }, { passive: false });
+
     canvas.addEventListener('touchmove', (e) => {
       if (mode !== 'playing' || canvasAimTouchId === null) return;
       e.preventDefault();
@@ -5886,10 +5915,16 @@ const Game = (() => {
         }
       }
     }, { passive: false });
+
     const endCanvasAim = (e) => {
       for (let i = 0; i < e.changedTouches.length; i++) {
         if (e.changedTouches[i].identifier === canvasAimTouchId) {
           canvasAimTouchId = null;
+          touchSpecialHold = false;
+          if (mouse.left) {
+            mouse.left = false;
+            if (mode === 'playing') onLeftUp();
+          }
           break;
         }
       }
@@ -6470,6 +6505,11 @@ const Game = (() => {
     }
     if (shake > 0) shake = Math.max(0, shake - dt * 42);
     if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
+
+    // Repeat special attack (Katana Wave / Zaku Comet) while holding aim area with SLASH toggled!
+    if (touchSpecialHold && touchActionMode === 'special' && canvasAimTouchId !== null && player && !player.dead && deathSeqTimer <= 0 && player.specialCd <= 0) {
+      triggerSpecial();
+    }
 
     // Multi-stage player robot explosion sequence before Game Over modal
     if (deathSeqTimer > 0) {

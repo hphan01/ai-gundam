@@ -15,7 +15,6 @@ const Game = (() => {
   const touchToggleBtn = document.getElementById('touch-toggle-btn');
   const touchDpadEl = document.getElementById('touch-dpad');
   const touchSlideBtn = document.getElementById('touch-slide');
-  const touchJumpBtn = document.getElementById('touch-jump');
   const touchFireBtn = document.getElementById('touch-fire');
   const touchSpecialBtn = document.getElementById('touch-special');
   const touchSpecialIcon = document.getElementById('touch-special-icon');
@@ -91,10 +90,36 @@ const Game = (() => {
     (navigator.maxTouchPoints > 0)
   );
   let touchEnabled = isTouchDevice;
-  const dpadState = { left: false, right: false, down: false };
-  const fireTouchIds = new Set();
-  const jumpTouchIds = new Set();
+  const dpadState = { left: false, right: false, up: false, down: false };
+  let touchActionMode = 'fire'; // 'fire' | 'special'
   let canvasAimTouchId = null;
+  let touchSpecialHold = false;
+
+  function setTouchActionMode(nextMode) {
+    if (nextMode !== 'fire' && nextMode !== 'special') return;
+    if (touchActionMode === nextMode) return;
+    touchActionMode = nextMode;
+
+    // Cleanly hand off if player switches toggle while already holding the aim area
+    if (canvasAimTouchId !== null && mode === 'playing') {
+      if (nextMode === 'special') {
+        if (mouse.left) {
+          mouse.left = false;
+          AudioSys.sfx.chargeStop();
+          if (player) { player.chargeTime = 0; player.chargeTier = 0; }
+        }
+        touchSpecialHold = true;
+        triggerSpecial();
+      } else {
+        touchSpecialHold = false;
+        if (!mouse.left) {
+          mouse.left = true;
+          onLeftDown();
+        }
+      }
+    }
+    syncTouchActionState();
+  }
 
   function touchControlsVisible() {
     return mode === 'playing' && touchEnabled;
@@ -109,18 +134,19 @@ const Game = (() => {
       touchToggleBtn.style.opacity = touchEnabled ? '1' : '0.45';
     }
     if (!show) clearTouchInputs();
+    else syncTouchActionState();
   }
 
   function clearTouchInputs() {
     dpadState.left = false;
     dpadState.right = false;
+    dpadState.up = false;
     dpadState.down = false;
     keys['ArrowLeft'] = false;
     keys['ArrowRight'] = false;
     keys['ArrowDown'] = false;
     keys['Space'] = false;
-    fireTouchIds.clear();
-    jumpTouchIds.clear();
+    touchSpecialHold = false;
     canvasAimTouchId = null;
     if (mouse.left) {
       mouse.left = false;
@@ -128,7 +154,7 @@ const Game = (() => {
     if (touchDpadEl) {
       touchDpadEl.querySelectorAll('.dpad-btn').forEach(b => b.classList.remove('pressed'));
     }
-    [touchSlideBtn, touchJumpBtn, touchFireBtn, touchSpecialBtn, touchOverrideBtn, touchWeaponBtn].forEach(b => {
+    [touchSlideBtn, touchFireBtn, touchSpecialBtn, touchOverrideBtn, touchWeaponBtn].forEach(b => {
       if (b) b.classList.remove('pressed');
     });
   }
@@ -140,7 +166,22 @@ const Game = (() => {
   }
 
   function syncTouchActionState() {
-    if (!touchControlsEl || !player || !touchControlsVisible()) return;
+    if (!touchControlsEl) return;
+    if (touchFireBtn) {
+      const active = touchActionMode === 'fire';
+      touchFireBtn.classList.toggle('selected', active);
+      touchFireBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+    if (touchSpecialBtn) {
+      const active = touchActionMode === 'special';
+      const isAstro = Boolean(player && player.weaponIdx === 1 && unlockedAstro);
+      touchSpecialBtn.classList.toggle('selected', active);
+      touchSpecialBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      touchSpecialBtn.classList.toggle('astro', isAstro);
+      if (touchSpecialIcon) touchSpecialIcon.textContent = isAstro ? '☄' : '⚔';
+      if (touchSpecialLabel) touchSpecialLabel.textContent = isAstro ? 'COMET' : 'SLASH';
+    }
+    if (!player || !touchControlsVisible()) return;
     if (touchOverrideBtn) {
       const ready = !player.overrideActive && player.overrideGauge >= 30;
       touchOverrideBtn.classList.toggle('ready', ready);
@@ -151,12 +192,6 @@ const Game = (() => {
       if (touchWeaponLabel) {
         touchWeaponLabel.textContent = player.weaponIdx === 1 ? 'COMET' : 'KATANA';
       }
-    }
-    if (touchSpecialBtn) {
-      const isAstro = player.weaponIdx === 1 && unlockedAstro;
-      touchSpecialBtn.classList.toggle('astro', isAstro);
-      if (touchSpecialIcon) touchSpecialIcon.textContent = isAstro ? '☄' : '⚔';
-      if (touchSpecialLabel) touchSpecialLabel.textContent = isAstro ? 'COMET' : 'SLASH';
     }
   }
 
@@ -639,19 +674,23 @@ const Game = (() => {
     document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
     document.addEventListener('touchstart', () => { AudioSys.ensure(); }, { passive: true });
 
-    // Multi-touch D-Pad (supports smooth thumb sliding across Left / Right / Down)
+    // Multi-touch 4-Way D-Pad (Left / Right / Up=Jump+Hover / Down=Crouch+Drop)
     if (touchDpadEl) {
+      const dpadUpBtn = touchDpadEl.querySelector('.dpad-up');
       const dpadLeftBtn = touchDpadEl.querySelector('.dpad-left');
       const dpadRightBtn = touchDpadEl.querySelector('.dpad-right');
       const dpadDownBtn = touchDpadEl.querySelector('.dpad-down');
 
       const applyDpadTouches = (touchList) => {
-        let l = false, r = false, d = false;
+        let l = false, r = false, u = false, d = false;
         const pad = 12;
+        const uRect = dpadUpBtn.getBoundingClientRect();
         const lRect = dpadLeftBtn.getBoundingClientRect();
         const rRect = dpadRightBtn.getBoundingClientRect();
         const dRect = dpadDownBtn.getBoundingClientRect();
         const dpadRect = touchDpadEl.getBoundingClientRect();
+        const cx = dpadRect.left + dpadRect.width * 0.5;
+        const cy = dpadRect.top + dpadRect.height * 0.5;
 
         for (let i = 0; i < touchList.length; i++) {
           const t = touchList[i];
@@ -659,25 +698,36 @@ const Game = (() => {
           if (x < dpadRect.left - 34 || x > dpadRect.right + 34 || y < dpadRect.top - 34 || y > dpadRect.bottom + 34) {
             continue;
           }
+          const inUp = x >= uRect.left - pad && x <= uRect.right + pad && y >= uRect.top - pad && y <= uRect.bottom + pad;
           const inLeft = x >= lRect.left - pad && x <= lRect.right + pad && y >= lRect.top - pad && y <= lRect.bottom + pad;
           const inRight = x >= rRect.left - pad && x <= rRect.right + pad && y >= rRect.top - pad && y <= rRect.bottom + pad;
           const inDown = x >= dRect.left - pad && x <= dRect.right + pad && y >= dRect.top - pad && y <= dRect.bottom + pad;
+          if (inUp) u = true;
           if (inLeft) l = true;
           if (inRight) r = true;
           if (inDown) d = true;
-          // Allow sliding across center gap cleanly
-          if (!inLeft && !inRight && !inDown && y <= dRect.top + 8) {
-            if (x < dpadRect.left + dpadRect.width * 0.5) l = true;
-            else r = true;
+          // Allow sliding seamlessly through diagonal zones (e.g., Up+Right jump)
+          if (!inUp && !inLeft && !inRight && !inDown) {
+            if (y < cy - 10) u = true;
+            else if (y > cy + 16) d = true;
+            if (x < cx - 10) l = true;
+            else if (x > cx + 10) r = true;
           }
         }
 
+        // Trigger jump buffer on fresh press of UP!
+        if (u && !dpadState.up) {
+          jumpBuffer = 0.13;
+        }
+        dpadState.up = u;
         dpadState.left = l;
         dpadState.right = r;
         dpadState.down = d;
+        keys['Space'] = u; // Holding UP in mid-air activates thruster hover-boost!
         keys['ArrowLeft'] = l;
         keys['ArrowRight'] = r;
         keys['ArrowDown'] = d;
+        dpadUpBtn.classList.toggle('pressed', u);
         dpadLeftBtn.classList.toggle('pressed', l);
         dpadRightBtn.classList.toggle('pressed', r);
         dpadDownBtn.classList.toggle('pressed', d);
@@ -698,7 +748,7 @@ const Game = (() => {
       touchDpadEl.addEventListener('touchcancel', onDpadTouch, { passive: false });
     }
 
-    // Slide button
+    // Right-hand SLIDE button
     if (touchSlideBtn) {
       touchSlideBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
@@ -712,81 +762,35 @@ const Game = (() => {
       touchSlideBtn.addEventListener('touchcancel', endSlide, { passive: false });
     }
 
-    // Jump / Hold-to-Hover button
-    if (touchJumpBtn) {
-      touchJumpBtn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        if (mode !== 'playing') return;
-        AudioSys.ensure();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          jumpTouchIds.add(e.changedTouches[i].identifier);
-        }
-        touchJumpBtn.classList.add('pressed');
-        keys['Space'] = true;
-        jumpBuffer = 0.13;
-      }, { passive: false });
-      const endJump = (e) => {
-        e.preventDefault();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          jumpTouchIds.delete(e.changedTouches[i].identifier);
-        }
-        if (jumpTouchIds.size === 0) {
-          touchJumpBtn.classList.remove('pressed');
-          keys['Space'] = false;
-        }
-      };
-      touchJumpBtn.addEventListener('touchend', endJump, { passive: false });
-      touchJumpBtn.addEventListener('touchcancel', endJump, { passive: false });
-    }
-
-    // Fire / Hold-to-Charge button
+    // Right-hand FIRE toggle button (arms Fire/Charge when holding the aim area)
     if (touchFireBtn) {
       touchFireBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
         if (mode !== 'playing') return;
         AudioSys.ensure();
-        const wasEmpty = fireTouchIds.size === 0;
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          fireTouchIds.add(e.changedTouches[i].identifier);
-        }
         touchFireBtn.classList.add('pressed');
-        if (wasEmpty && !mouse.left) {
-          mouse.left = true;
-          onLeftDown();
-        }
+        setTouchActionMode('fire');
       }, { passive: false });
-      const endFire = (e) => {
-        e.preventDefault();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          fireTouchIds.delete(e.changedTouches[i].identifier);
-        }
-        if (fireTouchIds.size === 0) {
-          touchFireBtn.classList.remove('pressed');
-          if (mouse.left) {
-            mouse.left = false;
-            if (mode === 'playing') onLeftUp();
-          }
-        }
-      };
+      const endFire = (e) => { e.preventDefault(); touchFireBtn.classList.remove('pressed'); };
       touchFireBtn.addEventListener('touchend', endFire, { passive: false });
       touchFireBtn.addEventListener('touchcancel', endFire, { passive: false });
     }
 
-    // Special (Katana Wave / Zaku Comet)
+    // Right-hand SLASH / COMET toggle button (arms Special when holding the aim area)
     if (touchSpecialBtn) {
       touchSpecialBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
         if (mode !== 'playing') return;
         AudioSys.ensure();
         touchSpecialBtn.classList.add('pressed');
-        triggerSpecial();
+        setTouchActionMode('special');
       }, { passive: false });
       const endSpec = (e) => { e.preventDefault(); touchSpecialBtn.classList.remove('pressed'); };
       touchSpecialBtn.addEventListener('touchend', endSpec, { passive: false });
       touchSpecialBtn.addEventListener('touchcancel', endSpec, { passive: false });
     }
 
-    // Override mode button
+    // Right-hand OVERRIDE button
     if (touchOverrideBtn) {
       touchOverrideBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
@@ -800,7 +804,7 @@ const Game = (() => {
       touchOverrideBtn.addEventListener('touchcancel', endOv, { passive: false });
     }
 
-    // Special weapon toggle button
+    // Special weapon switch pill (Katana Wave ↔ Zaku Comet once unlocked)
     if (touchWeaponBtn) {
       touchWeaponBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
@@ -808,20 +812,41 @@ const Game = (() => {
         AudioSys.ensure();
         touchWeaponBtn.classList.add('pressed');
         switchWeapon(player.weaponIdx === 0 ? 1 : 0);
+        setTouchActionMode('special');
       }, { passive: false });
       const endWpn = (e) => { e.preventDefault(); touchWeaponBtn.classList.remove('pressed'); };
       touchWeaponBtn.addEventListener('touchend', endWpn, { passive: false });
       touchWeaponBtn.addEventListener('touchcancel', endWpn, { passive: false });
     }
 
-    // Direct canvas touch-aiming (drag anywhere on the arena to aim gun/katana in 360°)
+    // Holding / dragging on the aim area (arena canvas) fires the toggled action!
     const updateCanvasTouchAim = (t) => {
       const rect = canvas.getBoundingClientRect();
-      mouse.x = ((t.clientX - rect.left) / rect.width) * GAME_W;
-      mouse.y = ((t.clientY - rect.top) / rect.height) * GAME_H;
+      let tx = ((t.clientX - rect.left) / rect.width) * GAME_W;
+      let ty = ((t.clientY - rect.top) / rect.height) * GAME_H;
+
+      // Gentle magnetic snap assist to nearby enemies/boss so touch aiming feels effortless!
+      const snapRadius = 115;
+      let bestSnap = snapRadius;
+      const worldX = tx + camX;
+      if (boss && boss.state !== 'dying' && boss.state !== 'transforming') {
+        const bx = boss.x, by = boss.y - boss.h * 0.52;
+        const d = Math.hypot(bx - worldX, by - ty);
+        if (d < bestSnap) { bestSnap = d; tx = bx - camX; ty = by; }
+      }
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const ex = e.x, ey = e.y - e.h * 0.5;
+        const d = Math.hypot(ex - worldX, ey - ty);
+        if (d < bestSnap) { bestSnap = d; tx = ex - camX; ty = ey; }
+      }
+
+      mouse.x = tx;
+      mouse.y = ty;
       mouse.moved = true;
       faceMouseSide();
     };
+
     canvas.addEventListener('touchstart', (e) => {
       if (mode !== 'playing') return;
       e.preventDefault();
@@ -830,8 +855,16 @@ const Game = (() => {
         const t = e.changedTouches[0];
         canvasAimTouchId = t.identifier;
         updateCanvasTouchAim(t);
+        if (touchActionMode === 'special') {
+          touchSpecialHold = true;
+          triggerSpecial();
+        } else if (!mouse.left) {
+          mouse.left = true;
+          onLeftDown();
+        }
       }
     }, { passive: false });
+
     canvas.addEventListener('touchmove', (e) => {
       if (mode !== 'playing' || canvasAimTouchId === null) return;
       e.preventDefault();
@@ -842,10 +875,16 @@ const Game = (() => {
         }
       }
     }, { passive: false });
+
     const endCanvasAim = (e) => {
       for (let i = 0; i < e.changedTouches.length; i++) {
         if (e.changedTouches[i].identifier === canvasAimTouchId) {
           canvasAimTouchId = null;
+          touchSpecialHold = false;
+          if (mouse.left) {
+            mouse.left = false;
+            if (mode === 'playing') onLeftUp();
+          }
           break;
         }
       }
@@ -1426,6 +1465,11 @@ const Game = (() => {
     }
     if (shake > 0) shake = Math.max(0, shake - dt * 42);
     if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
+
+    // Repeat special attack (Katana Wave / Zaku Comet) while holding aim area with SLASH toggled!
+    if (touchSpecialHold && touchActionMode === 'special' && canvasAimTouchId !== null && player && !player.dead && deathSeqTimer <= 0 && player.specialCd <= 0) {
+      triggerSpecial();
+    }
 
     // Multi-stage player robot explosion sequence before Game Over modal
     if (deathSeqTimer > 0) {

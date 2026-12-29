@@ -185,14 +185,11 @@ html = f"""<!DOCTYPE html>
     <div id="touch-controls" class="hidden" aria-label="Touch Controls">
       <div class="touch-left">
         <div id="touch-dpad" class="touch-dpad" aria-label="Directional Pad">
+          <button type="button" class="touch-btn dpad-btn dpad-up" data-dir="up" aria-label="Jump or Hold Hover">▲</button>
           <button type="button" class="touch-btn dpad-btn dpad-left" data-dir="left" aria-label="Move Left">◀</button>
           <button type="button" class="touch-btn dpad-btn dpad-right" data-dir="right" aria-label="Move Right">▶</button>
           <button type="button" class="touch-btn dpad-btn dpad-down" data-dir="down" aria-label="Crouch or Drop">▼</button>
-          <div class="dpad-hub"></div>
         </div>
-        <button type="button" id="touch-slide" class="touch-btn touch-pill touch-slide" aria-label="Thruster Slide">
-          <span>SLIDE</span>
-        </button>
       </div>
 
       <div class="touch-right">
@@ -200,22 +197,23 @@ html = f"""<!DOCTYPE html>
           <button type="button" id="touch-weapon" class="touch-btn touch-chip hidden" aria-label="Switch Special Weapon">
             <span id="touch-weapon-label">KATANA</span>
           </button>
+          <button type="button" id="touch-slide" class="touch-btn touch-chip touch-slide" aria-label="Thruster Slide">
+            <span>SLIDE</span>
+          </button>
           <button type="button" id="touch-override" class="touch-btn touch-chip touch-override" aria-label="Activate Override Mode">
             <span>OVERRIDE</span>
           </button>
         </div>
         <div class="touch-action-pad">
-          <button type="button" id="touch-special" class="touch-btn touch-circle touch-special" aria-label="Special Attack">
+          <button type="button" id="touch-special" class="touch-btn touch-toggle touch-special" aria-pressed="false" aria-label="Select Slash Attack">
             <span id="touch-special-icon">⚔</span>
             <small id="touch-special-label">SLASH</small>
+            <em class="toggle-dot"></em>
           </button>
-          <button type="button" id="touch-fire" class="touch-btn touch-circle touch-fire" aria-label="Shoot or Hold to Charge">
+          <button type="button" id="touch-fire" class="touch-btn touch-toggle touch-fire selected" aria-pressed="true" aria-label="Select Fire Attack">
             <span>◎</span>
             <small>FIRE</small>
-          </button>
-          <button type="button" id="touch-jump" class="touch-btn touch-circle touch-jump" aria-label="Jump or Hold to Hover">
-            <span>▲</span>
-            <small>JUMP</small>
+            <em class="toggle-dot"></em>
           </button>
         </div>
       </div>
