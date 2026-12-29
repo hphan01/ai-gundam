@@ -9,9 +9,9 @@ const CHIPS = {
   attack: {
     id: 'attack',
     name: 'ATTACK FOCUS',
-    short: 'AUTO-CHARGE · DOUBLE BLAST',
+    short: 'DOUBLE BLAST · +22% KATANA',
     maxHp: 100,
-    autoCharge: true,
+    autoCharge: false,
     doubleCharge: true,
     katanaMult: 1.22,
     shieldCd: 0,
@@ -168,11 +168,11 @@ function createStageData() {
     { x: 4740, y: FLOOR_Y, area: 3 }
   ];
 
-  // Boss shutters
+  // Boss shutters (full vertical height sealing the entire arena)
   const gates = [
-    { id: 'astro_in', x: 1620, y: 330, w: 32, h: FLOOR_Y - 330, closed: false, triggerX: 1690, boss: 'astro' },
-    { id: 'astro_out', x: 2515, y: 330, w: 32, h: FLOOR_Y - 330, closed: true, triggerX: 99999, boss: null },
-    { id: 'twinkle_in', x: 5210, y: 330, w: 32, h: FLOOR_Y - 330, closed: false, triggerX: 5280, boss: 'twinkle' }
+    { id: 'astro_in', x: 1620, y: 0, w: 34, h: FLOOR_Y, closed: false, triggerX: 1690, boss: 'astro' },
+    { id: 'astro_out', x: 2515, y: 0, w: 34, h: FLOOR_Y, closed: true, triggerX: 99999, boss: null },
+    { id: 'twinkle_in', x: 5210, y: 0, w: 34, h: FLOOR_Y, closed: false, triggerX: 5280, boss: 'twinkle' }
   ];
 
   // Enemies across Areas 1, 2, 3

@@ -1,7 +1,7 @@
 import base64
 from pathlib import Path
 
-ROOT = Path('/home/antigravity/gundam-dual-override')
+ROOT = Path(__file__).resolve().parent
 assets = ROOT / 'assets'
 src = ROOT / 'src'
 
@@ -71,7 +71,7 @@ html = f"""<!DOCTYPE html>
             <button class="chip-card active" data-chip="attack" id="chip-attack">
               <div class="chip-card-tag">Offense</div>
               <div class="chip-card-title">Attack Focus</div>
-              <div class="chip-card-desc">Auto-charge assist, Double Charge Shot &amp; +22% Katana Wave.</div>
+              <div class="chip-card-desc">Double Charge Shot &amp; +22% Katana Wave damage.</div>
             </button>
             <button class="chip-card" data-chip="survival" id="chip-survival">
               <div class="chip-card-tag">Defense</div>
@@ -91,11 +91,11 @@ html = f"""<!DOCTYPE html>
 
           <div class="controls-strip">
             <span><b>WASD</b>Move / Jump</span>
+            <span><b>SPACE</b>Hold Hover</span>
             <span><b>SHIFT</b>Slide</span>
             <span><b>LMB</b>Shoot / Hold Charge</span>
             <span><b>RMB</b>Katana Special</span>
             <span><b>E</b>Override</span>
-            <span><b>Q/1/2</b>Weapon</span>
           </div>
         </div>
 
@@ -187,7 +187,10 @@ html = f"""<!DOCTYPE html>
       zakuWhiteSheet: "data:image/webp;base64,{zw_sheet_b64}",
       acguySheet: "data:image/webp;base64,{acguy_sheet_b64}",
       zakuRedSheet: "data:image/webp;base64,{zr_sheet_b64}",
-      rx78Sheet: "data:image/webp;base64,{rx78_sheet_b64}"
+      rx78Sheet: "data:image/webp;base64,{rx78_sheet_b64}",
+      bgArea1: "/assets/aistudio/image_7dc110f9.png",
+      bgArea2: "/assets/aistudio/image_e5673491.png",
+      bgArea3: "/assets/aistudio/image_5de8badf.png"
     }};
   </script>
   <script>
