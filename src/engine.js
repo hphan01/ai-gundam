@@ -2804,22 +2804,43 @@ const Game = (() => {
     if (!boss) return;
     if (boss.hitFlash > 0) boss.hitFlash -= dt;
 
-    // Low HP damage smoke!
-    if (boss.hp / boss.maxHp <= 0.38) {
+    // Low HP battle-damage smoke puffs & warm ember streaks from battered armor vents
+    const bossHpFrac = boss.maxHp ? boss.hp / boss.maxHp : 1;
+    if (bossHpFrac <= 0.58) {
       boss.smokeTimer -= dt;
       if (boss.smokeTimer <= 0) {
-        boss.smokeTimer = 0.12;
+        const critical = bossHpFrac <= 0.30;
+        boss.smokeTimer = critical ? 0.08 : 0.14;
+        const spreadW = boss.form === 3 ? 82 : (boss.form === 2 ? 68 : 54);
+        const midY = boss.form === 3 ? 118 : (boss.form === 2 ? 105 : 74);
+        const sx = boss.x + (Math.random() - 0.5) * spreadW;
+        const sy = boss.y - midY + (Math.random() - 0.5) * 46;
         particles.push({
-          x: boss.x + (Math.random() - 0.5) * 44,
-          y: boss.y - 44 + (Math.random() - 0.5) * 32,
-          vx: (Math.random() - 0.5) * 35,
-          vy: -80 - Math.random() * 45,
-          size: 8 + Math.random() * 6,
-          color: Math.random() < 0.3 ? '#ffd166' : '#334155',
-          life: 0.55,
+          x: sx,
+          y: sy,
+          vx: (Math.random() - 0.5) * 42,
+          vy: -65 - Math.random() * 55,
+          size: (critical ? 10 : 8) + Math.random() * 7,
+          color: Math.random() < 0.28 ? '#475569' : '#2b3445',
+          life: 0.62,
           age: 0,
-          grav: -20
+          grav: -18
         });
+        if (critical || Math.random() < 0.45) {
+          particles.push({
+            x: sx + (Math.random() - 0.5) * 18,
+            y: sy + (Math.random() - 0.5) * 14,
+            vx: (Math.random() - 0.5) * 130,
+            vy: -95 - Math.random() * 75,
+            size: 2.2 + Math.random() * 1.4,
+            len: 9 + Math.random() * 7,
+            streak: true,
+            color: Math.random() < 0.5 ? '#ffd166' : '#ff6b35',
+            life: 0.32,
+            age: 0,
+            grav: 260
+          });
+        }
       }
     }
 

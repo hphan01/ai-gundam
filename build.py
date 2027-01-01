@@ -26,8 +26,12 @@ rx_port_b64 = b64('rx78_portrait.webp')
 rx_dmg_port_b64 = b64('rx78_damaged_portrait.webp')
 rx_f2_b64 = b64('rx78_form2.webp')
 rx_f2_port_b64 = b64('rx78_form2_portrait.webp')
+rx_f2_dmg_b64 = b64('rx78_form2_damaged.webp')
+rx_f2_dmg_port_b64 = b64('rx78_form2_damaged_portrait.webp')
 rx_f3_b64 = b64('rx78_form3.webp')
 rx_f3_port_b64 = b64('rx78_form3_portrait.webp')
+rx_f3_dmg_b64 = b64('rx78_form3_damaged.webp')
+rx_f3_dmg_port_b64 = b64('rx78_form3_damaged_portrait.webp')
 zr_port_b64 = b64('zaku_red_portrait.webp')
 zr_dmg_port_b64 = b64('zaku_red_damaged_portrait.webp')
 comet_missile_b64 = b64('comet_missile.webp')
@@ -408,8 +412,12 @@ html = f"""<!DOCTYPE html>
       rx78DamagedPortrait: "data:image/webp;base64,{rx_dmg_port_b64}",
       rx78Form2: "data:image/webp;base64,{rx_f2_b64}",
       rx78Form2Portrait: "data:image/webp;base64,{rx_f2_port_b64}",
+      rx78Form2Damaged: "data:image/webp;base64,{rx_f2_dmg_b64}",
+      rx78Form2DamagedPortrait: "data:image/webp;base64,{rx_f2_dmg_port_b64}",
       rx78Form3: "data:image/webp;base64,{rx_f3_b64}",
       rx78Form3Portrait: "data:image/webp;base64,{rx_f3_port_b64}",
+      rx78Form3Damaged: "data:image/webp;base64,{rx_f3_dmg_b64}",
+      rx78Form3DamagedPortrait: "data:image/webp;base64,{rx_f3_dmg_port_b64}",
       zakuRedPortrait: "data:image/webp;base64,{zr_port_b64}",
       zakuRedDamagedPortrait: "data:image/webp;base64,{zr_dmg_port_b64}",
       cometMissile: "data:image/webp;base64,{comet_missile_b64}",
