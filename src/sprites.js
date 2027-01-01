@@ -2404,7 +2404,7 @@ const Renderer = (() => {
       ctx.restore();
     }
 
-    if (p.overrideActive) {
+    if (p.overrideActive && !p.powerupPose) {
       ctx.save();
       ctx.translate(p.x, p.y - 44);
       const pulse = 1 + Math.sin(time * 22) * 0.08;
@@ -2428,7 +2428,7 @@ const Renderer = (() => {
       ctx.restore();
     }
 
-    if (p.chargeTier > 0) {
+    if (p.chargeTier > 0 && !p.powerupPose) {
       const col = p.chargeTier === 3 ? '#ff4d6d' : p.chargeTier === 2 ? '#ffd166' : '#2be0a6';
       const glowA = p.chargeTier === 3 ? 0.52 : p.chargeTier === 2 ? 0.38 : 0.25;
       ctx.save();
@@ -2646,9 +2646,9 @@ const Renderer = (() => {
       const puH = puKey === 'heroAwakenedPowerup' ? 178 : 114;
       const puYOff = puKey === 'heroAwakenedPowerup' ? 15 : 6;
       const breathS = 1 + Math.sin(time * 22) * 0.018;
-      // Front-facing heroic Burning Gundam stance (keep upright symmetric orientation)
-      drawSingleSprite(ctx, puKey, puH, p.dir, p.hitFlash > 0, {
-        sx: sx * breathS, sy: sy * (2 - breathS), tilt: 0, yOffset: puYOff, tint: 'gold', tintAlpha: 0.12 + 0.06 * Math.sin(time * 18), skipDecals: true, time, seed: 4.2
+      // Front-facing heroic Burning Gundam stance (keep crisp without color overlay)
+      drawSingleSprite(ctx, puKey, puH, p.dir, false, {
+        sx: sx * breathS, sy: sy * (2 - breathS), tilt: 0, yOffset: puYOff, skipDecals: true, time, seed: 4.2
       });
     } else if (useAwSheet) {
       const useAwDmg = pDamaged && imgs.heroAwakenedDamagedSheet && imgs.heroAwakenedDamagedSheet.complete;
@@ -2762,7 +2762,7 @@ const Renderer = (() => {
       ctx.restore();
     }
 
-    if (p.shieldActive) {
+    if (p.shieldActive && !isPowerup) {
       ctx.save();
       ctx.translate(p.x, p.y - 44);
       ctx.strokeStyle = `rgba(45, 232, 186, ${0.68 + 0.2 * Math.sin(time * 8)})`;
@@ -4075,142 +4075,8 @@ const Renderer = (() => {
     ctx.restore();
   }
 
-  function drawWeaponAbsorb(ctx, seq, player, time) {
-    if (!seq || !player) return;
-    const dur = seq.dur || 2.55;
-    const t = Math.max(0, Math.min(1, seq.age / dur));
-    const px = player.x;
-    const py = player.y - (player.awakened ? 52 : 44);
-    const groundY = player.y + 8;
-    const absorbBuild = Math.max(0, Math.min(1, (seq.age - 0.18) / 0.62));
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-
-    if (absorbBuild > 0.02) {
-      // 1. Diagonal foreground incandescent fire ribbons swirling ACROSS the wide-planted legs (exact match to ref images!)
-      drawInfernoRibbon(
-        ctx, px, groundY - 26, 460 * (0.65 + 0.35 * absorbBuild),
-        19, 14, 7.6, time * 11.2,
-        'rgba(234, 88, 12, 0.72)', 'rgba(251, 191, 36, 0.88)', 'rgba(255, 255, 235, 0.96)',
-        0.88 * absorbBuild
-      );
-      drawInfernoRibbon(
-        ctx, px, groundY - 52, 410 * (0.65 + 0.35 * absorbBuild),
-        12, 18, 9.2, -time * 9.8 + 1.8,
-        'rgba(220, 38, 38, 0.62)', 'rgba(249, 115, 22, 0.82)', 'rgba(254, 240, 138, 0.95)',
-        0.78 * absorbBuild
-      );
-      // Fast soaring diagonal flame arc sweeping across upper hips
-      ctx.save();
-      ctx.translate(px, groundY - 62);
-      ctx.rotate(-0.14 + Math.sin(time * 3.5) * 0.04);
-      drawInfernoRibbon(
-        ctx, 0, 0, 360 * absorbBuild,
-        7.5, 11, 6.2, time * 13.5,
-        'rgba(249, 115, 22, 0.55)', 'rgba(253, 224, 71, 0.85)', 'rgba(255, 255, 255, 0.98)',
-        0.84 * absorbBuild
-      );
-      ctx.restore();
-
-      // 2. Ground shock rings pulsing under roaring flame pool
-      const floorY = seq.floorY || (player.y + 115);
-      for (let gIdx = 0; gIdx < 2; gIdx++) {
-        const gp = ((time * 2.8 + gIdx * 0.5) % 1);
-        ctx.strokeStyle = `rgba(253, 224, 71, ${(1 - gp) * 0.72 * absorbBuild})`;
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.ellipse(px, floorY - 4, 38 + gp * 135 * absorbBuild, 9 + gp * 20, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // 3. Swirling fiery ash streaks & drifting ember chunks crossing foreground
-      for (let i = 0; i < 18; i++) {
-        const cyc = (time * (0.9 + (i % 4) * 0.22) + i * 0.17) % 1;
-        const side = i % 2 === 0 ? 1 : -1;
-        const ang = cyc * Math.PI * 1.4 + i * 0.7;
-        const radX = 52 + (i % 5) * 32 + cyc * 45;
-        const ex = px + Math.cos(ang) * radX * side;
-        const ey = groundY - cyc * 195 + Math.sin(ang * 2) * 14;
-        const er = (2.2 + (i % 3) * 1.6) * (1 - cyc * 0.55);
-        ctx.fillStyle = i % 3 === 0 ? '#ffffff' : (i % 3 === 1 ? '#fde047' : '#fb923c');
-        ctx.globalAlpha = (1 - cyc) * 0.92 * absorbBuild;
-        ctx.beginPath();
-        ctx.arc(ex, ey, er, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // 4. Crackling golden-orange & cyan ki lightning arcs snapping around fists/torso
-      if (absorbBuild > 0.25) {
-        const boltsN = 4;
-        for (let b = 0; b < boltsN; b++) {
-          const seed = Math.floor(time * 24) * 13 + b * 7;
-          const a0 = (seed * 1.9) % (Math.PI * 2);
-          const r0 = 28 + (seed % 18);
-          const r1 = 68 + (seed % 34) * (0.8 + absorbBuild * 0.5);
-          let lx = px + Math.cos(a0) * r0;
-          let ly = py + Math.sin(a0) * r0 * 1.15;
-          ctx.strokeStyle = b % 2 === 0 ? 'rgba(255, 246, 175, 0.92)' : 'rgba(125, 249, 255, 0.9)';
-          ctx.lineWidth = 2.0;
-          ctx.beginPath();
-          ctx.moveTo(lx, ly);
-          for (let seg = 1; seg <= 3; seg++) {
-            const frac = seg / 3;
-            const r = r0 + (r1 - r0) * frac;
-            const jitA = a0 + Math.sin(seed * seg * 3.7) * 0.44;
-            lx = px + Math.cos(jitA) * r;
-            ly = py + Math.sin(jitA) * r * 1.15 - frac * 18;
-            ctx.lineTo(lx, ly);
-          }
-          ctx.stroke();
-        }
-      }
-
-      // 5. Piercing Horizontal Electric Cyan-Blue Eye-Flare Beam (iconic match to BOTH reference images!)
-      const isAw = !!player.awakened && imgs.heroAwakenedPowerup && imgs.heroAwakenedPowerup.complete;
-      const flipSign = player.dir > 0 ? -1 : 1;
-      const eyeY = player.y + (isAw ? 15 - (147.3 * (178 / 256)) : 6 - (136.4 * (114 / 256)));
-      const eyeX = player.x + flipSign * (isAw ? -2 : 4.6);
-      const flareW = (isAw ? 310 : 250) * absorbBuild * (0.94 + Math.sin(time * 38) * 0.08);
-      const fg = ctx.createLinearGradient(eyeX - flareW, eyeY, eyeX + flareW, eyeY);
-      fg.addColorStop(0, 'rgba(56, 189, 248, 0)');
-      fg.addColorStop(0.28, `rgba(56, 189, 248, ${0.72 * absorbBuild})`);
-      fg.addColorStop(0.5, `rgba(255, 255, 255, ${0.98 * absorbBuild})`);
-      fg.addColorStop(0.72, `rgba(56, 189, 248, ${0.72 * absorbBuild})`);
-      fg.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = fg;
-      ctx.beginPath();
-      ctx.moveTo(eyeX - flareW, eyeY);
-      ctx.lineTo(eyeX, eyeY - 7.5 * absorbBuild);
-      ctx.lineTo(eyeX + flareW, eyeY);
-      ctx.lineTo(eyeX, eyeY + 7.5 * absorbBuild);
-      ctx.closePath();
-      ctx.fill();
-
-      // Secondary crisp white horizontal glint streak
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.92 * absorbBuild})`;
-      ctx.beginPath();
-      ctx.moveTo(eyeX - flareW * 0.72, eyeY);
-      ctx.lineTo(eyeX, eyeY - 2.4 * absorbBuild);
-      ctx.lineTo(eyeX + flareW * 0.72, eyeY);
-      ctx.lineTo(eyeX, eyeY + 2.4 * absorbBuild);
-      ctx.closePath();
-      ctx.fill();
-
-      // Small sharp diamond glint on the visor core
-      ctx.fillStyle = `rgba(224, 242, 254, ${0.92 * absorbBuild})`;
-      drawStar(ctx, eyeX, eyeY, 4, 15 * absorbBuild, 3);
-    }
-
-    // Final convergence starburst right before the Weapon Get screen opens
-    if (t > 0.90) {
-      const fin = (t - 0.90) / 0.10;
-      ctx.fillStyle = `rgba(255, 248, 225, ${fin * 0.92})`;
-      drawStar(ctx, px, py, 4, 52 + fin * 240, 14 + fin * 32);
-    }
-
-    ctx.restore();
+  function drawWeaponAbsorb() {
+    // Foreground animations over the Gundam intentionally removed so the power-up stance stays completely unobstructed
   }
 
   function drawDbzSpeedLines(ctx, seq, time) {
@@ -4221,55 +4087,31 @@ const Renderer = (() => {
     if (intensity <= 0.02) return;
 
     ctx.save();
-    // Dramatic warm fiery-ember vignette matching the smoky inferno atmosphere
-    const vig = ctx.createRadialGradient(GAME_W * 0.5, GAME_H * 0.5, GAME_H * 0.22, GAME_W * 0.5, GAME_H * 0.5, GAME_W * 0.66);
+    // Outer frame vignette only (center remains completely clear over the Gundam)
+    const vig = ctx.createRadialGradient(GAME_W * 0.5, GAME_H * 0.5, GAME_H * 0.30, GAME_W * 0.5, GAME_H * 0.5, GAME_W * 0.66);
     vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vig.addColorStop(0.75, `rgba(60, 18, 8, ${0.36 * intensity})`);
-    vig.addColorStop(1, `rgba(18, 6, 8, ${0.72 * intensity})`);
+    vig.addColorStop(0.75, `rgba(60, 18, 8, ${0.32 * intensity})`);
+    vig.addColorStop(1, `rgba(18, 6, 8, ${0.68 * intensity})`);
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, GAME_W, GAME_H);
 
-    // Lower screen blazing flame horizon glow
-    const botGlow = ctx.createLinearGradient(0, GAME_H, 0, GAME_H * 0.62);
-    botGlow.addColorStop(0, `rgba(249, 115, 22, ${0.42 * intensity})`);
-    botGlow.addColorStop(0.55, `rgba(234, 88, 12, ${0.14 * intensity})`);
-    botGlow.addColorStop(1, 'rgba(234, 88, 12, 0)');
-    ctx.fillStyle = botGlow;
-    ctx.fillRect(0, GAME_H * 0.62, GAME_W, GAME_H * 0.38);
-
-    // Classic anime radial kinetic speed lines converging inward + glowing foreground fire embers
+    // Outer radial anime kinetic speed lines framing the edges (clear of center Gundam)
     ctx.globalCompositeOperation = 'lighter';
     const lineCount = 42;
     const cx = GAME_W * 0.5;
     const cy = GAME_H * 0.5;
     for (let i = 0; i < lineCount; i++) {
       const a = (i / lineCount) * Math.PI * 2 + Math.sin(time * 9 + i) * 0.02;
-      const rInner = 240 + ((i * 37 + Math.floor(time * 28) * 19) % 130);
+      const rInner = 290 + ((i * 37 + Math.floor(time * 28) * 19) % 130);
       const rOuter = 780;
       ctx.strokeStyle = i % 3 === 0
-        ? `rgba(253, 224, 71, ${0.24 * intensity})`
-        : `rgba(249, 115, 22, ${0.18 * intensity})`;
+        ? `rgba(253, 224, 71, ${0.22 * intensity})`
+        : `rgba(249, 115, 22, ${0.16 * intensity})`;
       ctx.lineWidth = i % 4 === 0 ? 3.0 : 1.5;
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(a) * rInner, cy + Math.sin(a) * rInner);
       ctx.lineTo(cx + Math.cos(a) * rOuter, cy + Math.sin(a) * rOuter);
       ctx.stroke();
-    }
-
-    // Drifting big out-of-focus foreground embers sweeping across left/right edges (like reference!)
-    for (let e = 0; e < 24; e++) {
-      const cyc = (time * (0.28 + (e % 5) * 0.09) + e * 0.31) % 1;
-      const ex = ((e * 173 + Math.sin(time * 1.4 + e) * 65) % (GAME_W + 80)) - 40;
-      const ey = GAME_H + 30 - cyc * (GAME_H + 80);
-      const er = 3.5 + (e % 4) * 3.2;
-      const eg = ctx.createRadialGradient(ex, ey, 0.5, ex, ey, er * 2.2);
-      eg.addColorStop(0, `rgba(255, 250, 210, ${0.88 * intensity})`);
-      eg.addColorStop(0.45, `rgba(251, 146, 60, ${0.65 * intensity})`);
-      eg.addColorStop(1, 'rgba(234, 88, 12, 0)');
-      ctx.fillStyle = eg;
-      ctx.beginPath();
-      ctx.arc(ex, ey, er * 2.2, 0, Math.PI * 2);
-      ctx.fill();
     }
     ctx.restore();
   }

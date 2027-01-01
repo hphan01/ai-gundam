@@ -3966,6 +3966,35 @@ const Game = (() => {
       // Rear fiery smoke, shoulder pillars, cyan waist glow & core stream BEHIND Gundam
       if (absorbSeq) Renderer.drawWeaponAbsorbBack(ctx, absorbSeq, player, worldTime);
 
+      const drawParticlesLayer = () => {
+        for (const pt of particles) {
+          const a = Math.max(0, 1 - pt.age / pt.life);
+          ctx.globalAlpha = a;
+          if (pt.streak) {
+            const sp = Math.hypot(pt.vx, pt.vy) || 1;
+            const dx = pt.vx / sp;
+            const dy = pt.vy / sp;
+            const segLen = (pt.len || 12) * (0.35 + a * 0.65);
+            ctx.strokeStyle = pt.color;
+            ctx.lineWidth = Math.max(1, pt.size * (0.45 + a * 0.55));
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(pt.x - dx * segLen, pt.y - dy * segLen);
+            ctx.lineTo(pt.x + dx * segLen * 0.25, pt.y + dy * segLen * 0.25);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.size * a + 1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+      };
+
+      // During Comet ability absorption, draw particles behind Gundam so nothing covers the pose
+      if (absorbSeq) drawParticlesLayer();
+
       // Player (ACTUAL Gundam cutout / Burning Gundam power-up stance + dynamic VFX!)
       if (player) Renderer.drawPlayer(ctx, player, worldTime);
 
@@ -3975,35 +4004,10 @@ const Game = (() => {
       }
 
       // Particles (circular sparks + velocity-aligned luminous streaks)
-      for (const pt of particles) {
-        const a = Math.max(0, 1 - pt.age / pt.life);
-        ctx.globalAlpha = a;
-        if (pt.streak) {
-          const sp = Math.hypot(pt.vx, pt.vy) || 1;
-          const dx = pt.vx / sp;
-          const dy = pt.vy / sp;
-          const segLen = (pt.len || 12) * (0.35 + a * 0.65);
-          ctx.strokeStyle = pt.color;
-          ctx.lineWidth = Math.max(1, pt.size * (0.45 + a * 0.55));
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(pt.x - dx * segLen, pt.y - dy * segLen);
-          ctx.lineTo(pt.x + dx * segLen * 0.25, pt.y + dy * segLen * 0.25);
-          ctx.stroke();
-        } else {
-          ctx.fillStyle = pt.color;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, pt.size * a + 1, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.globalAlpha = 1;
+      if (!absorbSeq) drawParticlesLayer();
 
       // Multi-stage mecha explosions, shockwaves & bouncing armor debris
       Renderer.drawExplosions(ctx, blasts, shockwaves, debris);
-
-      // Mega Man-style boss ability core absorption stream into Gundam
-      if (absorbSeq) Renderer.drawWeaponAbsorb(ctx, absorbSeq, player, worldTime);
 
       // Floating callout popups (clamped neatly inside viewport!)
       for (const pp of popups) {
